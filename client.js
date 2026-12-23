@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
       'Request timeout (ms)': 'Request timeout (ms)',
       '429 retry limit': '429 retry limit',
       'Base URL is required.': 'Base URL is required.',
-      'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.': 'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.',
+      'Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.': 'Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.',
       'Timeout must be an integer from 1000 to 3600000.': 'Timeout must be an integer from 1000 to 3600000.',
       '429 retry limit must be an integer from 0 to 5.': '429 retry limit must be an integer from 0 to 5.',
       'Output directory must be an absolute path.': 'Output directory must be an absolute path.',
@@ -136,7 +136,7 @@ window.__ModuleLoader__.load({
       'Request timeout (ms)': '请求超时（毫秒）',
       '429 retry limit': 'HTTP 429 重试上限',
       'Base URL is required.': '必须填写基础 URL。',
-      'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.': '凭据引用必须是有效的变量名，例如 QWENCLOUD_API_KEY。',
+      'Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.': '凭据引用必须是有效的变量名，例如 QWENCLOUD_IMAGE_API_KEY。',
       'Timeout must be an integer from 1000 to 3600000.': '超时必须是 1000 到 3600000 之间的整数。',
       '429 retry limit must be an integer from 0 to 5.': 'HTTP 429 重试上限必须是 0 到 5 之间的整数。',
       'Output directory must be an absolute path.': '输出目录必须是绝对路径。',
@@ -494,7 +494,7 @@ window.__ModuleLoader__.load({
       return {
         baseURL: config.baseURL ?? '',
         model: config.model ?? MODELS[0],
-        apiKeyEnv: config.apiKeyEnv ?? 'QWENCLOUD_API_KEY',
+        apiKeyEnv: config.apiKeyEnv ?? 'QWENCLOUD_IMAGE_API_KEY',
         outputDir: config.outputDir ?? '',
         timeoutMs: String(config.timeoutMs ?? 600000),
         rateLimitRetries: String(config.rateLimitRetries ?? 2),
@@ -526,7 +526,7 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = useState({
         baseURL: '',
         model: MODELS[0],
-        apiKeyEnv: 'QWENCLOUD_API_KEY',
+        apiKeyEnv: 'QWENCLOUD_IMAGE_API_KEY',
         outputDir: '',
         timeoutMs: '600000',
         rateLimitRetries: '2',
@@ -598,7 +598,7 @@ window.__ModuleLoader__.load({
         const outputDir = draft.outputDir.trim()
         if (!baseURL) return setNotice({ tone: 'error', text: t('Base URL is required.') })
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) {
-          return setNotice({ tone: 'error', text: t('Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.') })
+          return setNotice({ tone: 'error', text: t('Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.') })
         }
         if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 3600000) {
           return setNotice({ tone: 'error', text: t('Timeout must be an integer from 1000 to 3600000.') })

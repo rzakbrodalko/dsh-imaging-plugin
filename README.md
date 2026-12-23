@@ -19,7 +19,7 @@ A community plugin for DSH. It is not an official DeepSeek or QwenCloud project.
 - **Sidebar gallery** — the **Imaging** entry opens the latest 20 history records with a preview, prompt, and metadata. A card can copy the prompt, run the operation again, or edit the first image of the record.
 - **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, plus a write-only API key field. Saving settings uses the DSH configuration editor and reloads the plugin; saving or clearing the key uses the DSH credential store without a reload.
 - **Quality controls** — `imaging_generate` supports `promptExtendMode` (`direct`/`agent`) and `enableThinking`; both image tools accept size, image count, negative prompt, seed, and watermark.
-- **DSH credentials** — the key is resolved for each call from the DSH credential store as `QWENCLOUD_API_KEY`; the reference name can be changed in configuration, and the settings form can replace or clear the stored value. The key is never returned in tool output or stored in history or configuration.
+- **DSH credentials** — the key is resolved for each call from the DSH credential store as `QWENCLOUD_IMAGE_API_KEY`; the reference name can be changed in configuration, and the settings form can replace or clear the stored value. The key is never returned in tool output or stored in history or configuration.
 - **Failure resilience** — HTTP 429 is retried a limited number of times. HTTP 5xx errors and timeouts are not retried automatically, avoiding the risk of double billing. A failed local file or attachment write does not remove access to the other copy of the result.
 - **No npm dependencies** — the Host uses only Node.js built-ins and the client uses the React provided by DSH; there is no build step.
 - **Two UI languages** — English and Chinese.
@@ -32,7 +32,7 @@ The default endpoint is `https://eu-central-1.maas.qwencloudapi.com/compatible-m
 - Node.js 20 or newer.
 - A paid QwenCloud API key created in the Frankfurt region (`eu-central-1`).
 - A QwenCloud workspace in the Frankfurt region with the **Global** deployment scope.
-- For the default configuration: a DSH credential stored under `QWENCLOUD_API_KEY`.
+- For the default configuration: a DSH credential stored under `QWENCLOUD_IMAGE_API_KEY`.
 
 ## Installation
 
@@ -67,7 +67,7 @@ The package defaults to:
       config:
         baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
         model: qwen-image-3.0
-        apiKeyEnv: QWENCLOUD_API_KEY
+        apiKeyEnv: QWENCLOUD_IMAGE_API_KEY
         timeoutMs: 600000
         rateLimitRetries: 2
 ```
@@ -76,14 +76,16 @@ The package defaults to:
 |---|---|---|
 | `baseURL` | Frankfurt endpoint above | OpenAI-compatible API base URL. It may include `/v1` or omit it; the full `/v1/images/generations` URL is also accepted. |
 | `model` | `qwen-image-3.0` | Default model: `qwen-image-3.0` or `qwen-image-3.0-pro`. |
-| `apiKeyEnv` | `QWENCLOUD_API_KEY` | DSH credential reference name. |
+| `apiKeyEnv` | `QWENCLOUD_IMAGE_API_KEY` | DSH credential reference name. |
 | `outputDir` | `$DSH_HOME/imaging` | Directory for original images. |
 | `timeoutMs` | `600000` | Per-request timeout in ms, from 1000 to 3600000. |
 | `rateLimitRetries` | `2` | Number of retries for HTTP 429 only, from 0 to 5. |
 
 The configuration has no field for a literal API key. Use the write-only API key field on the plugin settings page, or store the key in DSH credentials directly. Changing the key takes effect on the next tool call without a restart. If the QwenCloud provider uses a different credential reference, set it in `apiKeyEnv`.
 
-In version 0.3.1, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
+The default reference is dedicated to this plugin (`QWENCLOUD_IMAGE_API_KEY`) and does not have to match the QwenCloud chat provider. Versions before 0.3.2 used `QWENCLOUD_API_KEY`; that stored credential is left untouched. After upgrading an existing install, either enter the key for the dedicated reference on the settings page or set `apiKeyEnv` to `QWENCLOUD_API_KEY` if you intentionally want to share it.
+
+In version 0.3.2, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
 
 You can also change the endpoint, model, or other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
@@ -93,7 +95,7 @@ You can also change the endpoint, model, or other fields manually by adding an e
   config:
     baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
     model: qwen-image-3.0-pro
-    apiKeyEnv: QWENCLOUD_API_KEY
+    apiKeyEnv: QWENCLOUD_IMAGE_API_KEY
     timeoutMs: 600000
     rateLimitRetries: 2
 ```
@@ -230,7 +232,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 - Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by QwenCloud according to the selected model and region. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
 - After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Limitations of version 0.3.1
+## Limitations of version 0.3.2
 
 - Synchronous requests only; QwenCloud's asynchronous mode is not implemented.
 - The gallery shows the latest 20 records and only the first image of each record (with a count of the others). There is no fullscreen preview, comparison, or choice of another image from a record for editing.
@@ -250,9 +252,9 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 
 | Symptom | Check |
 |---|---|
-| `keyReady: false` | Whether DSH stores a key under `QWENCLOUD_API_KEY`; if the provider uses another reference, set it in `apiKeyEnv`. |
+| `keyReady: false` | Whether DSH stores a key under `QWENCLOUD_IMAGE_API_KEY`; if the provider uses another reference, set it in `apiKeyEnv`. |
 | HTTP 400, 403, or 404 / no model access | Frankfurt region, **Global** deployment scope, correct model name, and a key created in that region. |
-| HTTP 401 / invalid or expired key | `imaging_status` may still show `keyReady: true` because it only checks credential presence. Update the key referenced by `apiKeyEnv` (normally `QWENCLOUD_API_KEY`) in DSH and retry. |
+| HTTP 401 / invalid or expired key | `imaging_status` may still show `keyReady: true` because it only checks credential presence. Update the key referenced by `apiKeyEnv` (normally `QWENCLOUD_IMAGE_API_KEY`) in DSH and retry. |
 | `Local reference image is outside the allowed image directories` | Move the image into the session directory, `outputDir`, `$DSH_HOME/imaging`, or `$DSH_HOME/attachments`. Do not use a symlink pointing outside those directories. |
 | `Reference image exceeds the 10 MiB limit` or a format error | Reduce the file to 10 MiB and use JPEG, PNG, WEBP, GIF, BMP, or TIFF. |
 | `model must be one of...`, `n must be...`, or a `size` error | The allowed parameter values and area/aspect limits described above. |
@@ -261,7 +263,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 | HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
 | HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
 | Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
-| The **Imaging** panel or the settings section is missing | Check that the 0.3.1 package is enabled in the same profile and refresh the DSH page after updating. |
+| The **Imaging** panel or the settings section is missing | Check that the 0.3.2 package is enabled in the same profile and refresh the DSH page after updating. |
 | Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
 | API key could not be saved or cleared | Read the form message; credential storage must be available in the current profile and the configured `apiKeyEnv` reference must be valid. |
 | The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |

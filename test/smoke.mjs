@@ -42,7 +42,7 @@ assert.throws(() => normalizeSize('256x256'), /262144/)
 
 const defaults = normalizeConfig({})
 assert.equal(defaults.model, 'qwen-image-3.0')
-assert.equal(defaults.apiKeyEnv, 'QWENCLOUD_API_KEY')
+assert.equal(defaults.apiKeyEnv, 'QWENCLOUD_IMAGE_API_KEY')
 assert.equal(defaults.timeoutMs, 600000)
 assert.equal(defaults.rateLimitRetries, 2)
 assert.throws(() => normalizeConfig({ apiKeyEnv: 'not a reference' }), /apiKeyEnv/)
@@ -708,7 +708,7 @@ try {
     error => {
       assert.match(error.message, /HTTP 401/)
       assert.match(error.message, /invalid api key/)
-      assert.match(error.message, /QWENCLOUD_API_KEY contains a valid QwenCloud key/)
+      assert.match(error.message, /QWENCLOUD_IMAGE_API_KEY contains a valid QwenCloud key/)
       assert.ok(!error.message.includes(SECRET))
       return true
     },

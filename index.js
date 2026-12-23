@@ -10,7 +10,7 @@ export const inject = ['tools']
 
 export const DEFAULT_BASE_URL = 'https://eu-central-1.maas.qwencloudapi.com/compatible-mode'
 export const DEFAULT_MODEL = 'qwen-image-3.0'
-export const DEFAULT_API_KEY_ENV = 'QWENCLOUD_API_KEY'
+export const DEFAULT_API_KEY_ENV = 'QWENCLOUD_IMAGE_API_KEY'
 export const SUPPORTED_MODELS = Object.freeze([
   { id: 'qwen-image-3.0', label: 'Qwen Image 3.0', note: 'Standard model; lower cost.' },
   { id: 'qwen-image-3.0-pro', label: 'Qwen Image 3.0 Pro', note: 'Higher quality; higher cost.' },
@@ -118,7 +118,7 @@ export function normalizeConfig(raw = {}) {
     ? DEFAULT_API_KEY_ENV
     : String(input.apiKeyEnv).trim()
   if (!API_KEY_ENV_RE.test(apiKeyEnv)) {
-    throw new Error('apiKeyEnv must be a valid environment-variable name such as QWENCLOUD_API_KEY')
+    throw new Error('apiKeyEnv must be a valid environment-variable name such as QWENCLOUD_IMAGE_API_KEY')
   }
   let timeoutMs = DEFAULT_TIMEOUT_MS
   if (input.timeoutMs !== undefined && input.timeoutMs !== null) {

@@ -19,7 +19,7 @@
 - **侧边栏画廊**：**图像** 面板显示最近 20 条历史记录，包含预览、提示词和元数据。可在卡片上复制提示词、再次运行操作，或对记录中的第一张图像执行编辑。
 - **在插件页面配置**：`dsh-imaging-plugin` 的插件页面提供设置表单，可修改端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限，并提供仅写入的 API 密钥输入框。保存设置通过 DSH 配置编辑器完成并会重新加载插件；保存或清除密钥使用 DSH 凭据库，无需重新加载插件。
 - **质量参数**：`imaging_generate` 支持 `promptExtendMode`（`direct`/`agent`）和 `enableThinking`；两个工具都接受尺寸、图像数量、负向提示词、随机种子和水印参数。
-- **DSH 凭据**：每次调用时从 DSH 凭据库读取 `QWENCLOUD_API_KEY`；也可在配置中更改引用名称，设置表单可以替换或清除已保存的值。密钥绝不会出现在工具输出、历史或配置中。
+- **DSH 凭据**：每次调用时从 DSH 凭据库读取 `QWENCLOUD_IMAGE_API_KEY`；也可在配置中更改引用名称，设置表单可以替换或清除已保存的值。密钥绝不会出现在工具输出、历史或配置中。
 - **容错**：对 HTTP 429 进行有限次数的重试。5xx 和超时不会自动重试，以避免重复计费。如果文件或附件之一保存失败，另一份可用结果仍会保留。
 - **无 npm 运行时依赖**：Host 仅使用 Node.js 内置模块，客户端使用 DSH 提供的 React；无需构建步骤。
 - **两种界面语言**：英语和中文。
@@ -32,7 +32,7 @@
 - Node.js 20 或更高版本。
 - 在法兰克福（`eu-central-1`）区域创建的 QwenCloud 按量付费 API 密钥。
 - 法兰克福区域、部署范围为 **Global** 的 QwenCloud 工作区。
-- 默认配置要求：在 DSH 中保存引用名为 `QWENCLOUD_API_KEY` 的凭据。
+- 默认配置要求：在 DSH 中保存引用名为 `QWENCLOUD_IMAGE_API_KEY` 的凭据。
 
 ## 安装
 
@@ -67,7 +67,7 @@ plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh
       config:
         baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
         model: qwen-image-3.0
-        apiKeyEnv: QWENCLOUD_API_KEY
+        apiKeyEnv: QWENCLOUD_IMAGE_API_KEY
         timeoutMs: 600000
         rateLimitRetries: 2
 ```
@@ -76,14 +76,16 @@ plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh
 |---|---|---|
 | `baseURL` | 上面的法兰克福端点 | 兼容 OpenAI 的 API 基础地址。可以带或不带 `/v1`；也接受完整的 `/v1/images/generations` 地址。 |
 | `model` | `qwen-image-3.0` | 默认模型：`qwen-image-3.0` 或 `qwen-image-3.0-pro`。 |
-| `apiKeyEnv` | `QWENCLOUD_API_KEY` | DSH 凭据引用名称。 |
+| `apiKeyEnv` | `QWENCLOUD_IMAGE_API_KEY` | DSH 凭据引用名称。 |
 | `outputDir` | `$DSH_HOME/imaging` | 原始图像保存目录。 |
 | `timeoutMs` | `600000` | 单次请求超时（毫秒），范围 1000–3600000。 |
 | `rateLimitRetries` | `2` | 仅针对 HTTP 429 的重试次数，范围 0–5。 |
 
 配置不包含明文 API 密钥字段。请使用插件设置页面上的仅写入 API 密钥输入框，或直接在 DSH 凭据中保存密钥。更改密钥后，下一次工具调用立即生效，无需重启。如果 QwenCloud provider 使用其他引用名称，请设置 `apiKeyEnv`。
 
-在 0.3.1 中，打开 **插件** → `dsh-imaging-plugin`，使用设置表单修改端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限，并提供仅写入的 API 密钥输入框。保存设置通过 DSH 配置编辑器完成并会重新加载插件。保存或清除 API 密钥通过 DSH 凭据服务在当前引用下完成；不会重新加载插件，也绝不会返回完整密钥。
+默认引用专用于此插件（`QWENCLOUD_IMAGE_API_KEY`），不必与 QwenCloud 聊天 provider 相同。0.3.2 之前的版本使用 `QWENCLOUD_API_KEY`；已保存的该凭据不会被删除或复制。升级现有安装后，请在设置页面为专用引用输入密钥，或者如果你确实希望共享，将 `apiKeyEnv` 设为 `QWENCLOUD_API_KEY`。
+
+在 0.3.2 中，打开 **插件** → `dsh-imaging-plugin`，使用设置表单修改端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限，并提供仅写入的 API 密钥输入框。保存设置通过 DSH 配置编辑器完成并会重新加载插件。保存或清除 API 密钥通过 DSH 凭据服务在当前引用下完成；不会重新加载插件，也绝不会返回完整密钥。
 
 也可以在 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 中手动添加覆盖 `id: dsh-imaging` 的条目并写入完整配置——覆盖会替换该行的整个配置。例如：
 
@@ -93,7 +95,7 @@ plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh
   config:
     baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
     model: qwen-image-3.0-pro
-    apiKeyEnv: QWENCLOUD_API_KEY
+    apiKeyEnv: QWENCLOUD_IMAGE_API_KEY
     timeoutMs: 600000
     rateLimitRetries: 2
 ```
@@ -230,7 +232,7 @@ imaging_models
 - 每次成功的 `imaging_generate` 或 `imaging_edit` 请求——包括从画廊发起的操作——均由 QwenCloud 按所选模型与区域的价格计费。`imaging_status`、`imaging_models`、`imaging_history` 以及仅加载画廊都不会发出付费请求。
 - 遇到 HTTP 429 时，插件最多重试 `rateLimitRetries` 次，遵守 `Retry-After` 响应头，并将等待时间限制为 30 秒。5xx 响应和超时不会自动重试，因为请求可能已经被接受并计费。
 
-## 0.3.1 版本的限制
+## 0.3.2 版本的限制
 
 - 仅支持同步请求；未实现 QwenCloud 异步模式。
 - 画廊显示最近 20 条记录，并且每条只显示第一张图像（附带其余图像数量）。没有全屏预览、对比，也不能选择同一记录中的其他图像进行编辑。
@@ -250,9 +252,9 @@ imaging_models
 
 | 现象 | 检查 |
 |---|---|
-| `keyReady: false` | 检查 DSH 是否在 `QWENCLOUD_API_KEY` 下保存密钥；如果 provider 使用其他引用，请在 `apiKeyEnv` 中设置。 |
+| `keyReady: false` | 检查 DSH 是否在 `QWENCLOUD_IMAGE_API_KEY` 下保存密钥；如果 provider 使用其他引用，请在 `apiKeyEnv` 中设置。 |
 | HTTP 400、403 或 404 / 无法访问模型 | 法兰克福区域、**Global** 部署范围、正确的模型名称，以及在该区域创建的密钥。 |
-| HTTP 401 / 密钥无效或已过期 | `imaging_status` 仍可能显示 `keyReady: true`，因为它只检查凭据是否存在。请在 DSH 中更新 `apiKeyEnv`（默认 `QWENCLOUD_API_KEY`）引用的密钥，然后重试。 |
+| HTTP 401 / 密钥无效或已过期 | `imaging_status` 仍可能显示 `keyReady: true`，因为它只检查凭据是否存在。请在 DSH 中更新 `apiKeyEnv`（默认 `QWENCLOUD_IMAGE_API_KEY`）引用的密钥，然后重试。 |
 | `Local reference image is outside the allowed image directories` | 将图像移入会话目录、`outputDir`、`$DSH_HOME/imaging` 或 `$DSH_HOME/attachments`。不要使用指向这些目录之外的符号链接。 |
 | `Reference image exceeds the 10 MiB limit` 或格式错误 | 将文件缩小到 10 MiB 以内，并使用 JPEG、PNG、WEBP、GIF、BMP 或 TIFF。 |
 | `model must be one of...`、`n must be...` 或 `size` 校验错误 | 上面列出的参数允许值和面积、比例限制。 |
@@ -261,7 +263,7 @@ imaging_models
 | 重试后仍然 HTTP 429 | 减少并行调用数量或增大 `rateLimitRetries`；插件遵守 `Retry-After`，最多等待 30 秒。 |
 | HTTP 5xx 或请求超时 | 增大 `timeoutMs` 或手动重试。插件不会自动重试这类请求。 |
 | 更新后历史为空 | `imaging_history` 只显示 0.2.0 之后执行的操作；同时在 `imaging_status` 中检查历史文件是否可访问。 |
-| 看不到 **图像** 面板或插件页面的设置区 | 检查同一 profile 中是否已启用 0.3.1 包，并在升级后刷新 DSH 页面。 |
+| 看不到 **图像** 面板或插件页面的设置区 | 检查同一 profile 中是否已启用 0.3.2 包，并在升级后刷新 DSH 页面。 |
 | 无法在表单中保存设置 | 查看表单中的错误消息；`imaging_status` 中的 `configEditable` 必须为 `true`。也可以在 profile 的 `cordis.patch.yml` 中手动覆盖该行。 |
 | 无法保存或清除 API 密钥 | 查看表单消息；当前 profile 必须可用凭据存储，且已配置的 `apiKeyEnv` 引用必须有效。 |
 | 文件存在但画廊没有预览 | 刷新画廊，并检查清单中的路径在磁盘上是否仍存在；预览通过受保护的本地 DSH 路由加载。 |
