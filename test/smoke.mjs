@@ -558,6 +558,81 @@ try {
     await new Promise(resolve => rpcServer.close(resolve))
   }
 
+  let storedKey = ''
+  const keyWrites = []
+  const credentialCtx = {
+    effect(run) { return run() },
+    tools: { register() { return () => {} } },
+    get(service) {
+      if (service !== 'credentials') return undefined
+      return {
+        async resolve() {
+          return storedKey ? { value: storedKey, source: 'file' } : undefined
+        },
+        async describe() {
+          return storedKey
+            ? { configured: true, source: 'file', writable: true, masked: `sk-…-${storedKey.slice(-3)}` }
+            : { configured: false, writable: true }
+        },
+        async set(ref, value) {
+          keyWrites.push({ op: 'set', ref, value })
+          storedKey = value
+        },
+        async unset(ref) {
+          keyWrites.push({ op: 'unset', ref })
+          storedKey = ''
+        },
+      }
+    },
+  }
+  const credentialService = createImagingService(credentialCtx, {
+    baseURL,
+    apiKeyEnv: 'TEST_IMAGING_KEY',
+    outputDir: directory,
+  })
+  let credentialSettings = await credentialService.settings()
+  assert.equal(credentialSettings.keyEditable, true)
+  assert.equal(credentialSettings.keyStored, false)
+  assert.equal(credentialSettings.keyReady, false)
+  assert.equal(credentialSettings.keyMasked, null)
+
+  const savedKeyResult = await credentialService.saveApiKey('  sk-new-test-key  ')
+  assert.equal(savedKeyResult.saved, true)
+  assert.equal(savedKeyResult.apiKeyEnv, 'TEST_IMAGING_KEY')
+  assert.deepEqual(keyWrites.at(-1), { op: 'set', ref: 'TEST_IMAGING_KEY', value: 'sk-new-test-key' })
+  credentialSettings = await credentialService.settings()
+  assert.equal(credentialSettings.keyReady, true)
+  assert.equal(credentialSettings.keyStored, true)
+  assert.match(credentialSettings.keyMasked, /^sk-…-key$/)
+  assert.ok(!JSON.stringify(credentialSettings).includes('sk-new-test-key'))
+  await assert.rejects(credentialService.saveApiKey('   '), /non-empty string/)
+  await assert.rejects(credentialService.saveApiKey('bad\nkey'), /control characters/)
+
+  const credentialRpcServer = createServer(createImagingRpcHandler(credentialService))
+  await new Promise(resolve => credentialRpcServer.listen(0, '127.0.0.1', resolve))
+  try {
+    const credentialRpcBase = `http://127.0.0.1:${credentialRpcServer.address().port}/imaging-rpc`
+    const postKeyRpc = async (endpoint, payload) => {
+      const response = await fetch(`${credentialRpcBase}/${endpoint}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ payload }),
+      })
+      assert.equal(response.status, 200)
+      return response.json()
+    }
+    const keySetRpc = await postKeyRpc('config/key/set', { apiKey: 'sk-rpc-written-key' })
+    assert.equal(keySetRpc.ok, true)
+    assert.equal(storedKey, 'sk-rpc-written-key')
+    assert.ok(!JSON.stringify(keySetRpc).includes('sk-rpc-written-key'))
+    const keyClearRpc = await postKeyRpc('config/key/clear', null)
+    assert.equal(keyClearRpc.ok, true)
+    assert.equal(storedKey, '')
+    assert.deepEqual(keyWrites.at(-1), { op: 'unset', ref: 'TEST_IMAGING_KEY' })
+  } finally {
+    await new Promise(resolve => credentialRpcServer.close(resolve))
+  }
+
   const beforeMissing = requests.length
   const noKeyTools = createTools(
     { effect(run) { return run() }, tools: { register() { return () => {} } }, get: () => undefined },

@@ -73,6 +73,23 @@ window.__ModuleLoader__.load({
       'Preview of {prompt}': 'Preview of {prompt}',
       'Request failed.': 'Request failed.',
       'Request failed ({status}).': 'Request failed ({status}).',
+      'API key': 'API key',
+      'Enter an API key.': 'Enter an API key.',
+      'Saving key…': 'Saving key…',
+      'Save key': 'Save key',
+      'Clear stored key': 'Clear stored key',
+      'Confirm clear': 'Confirm clear',
+      'API key saved under {ref}.': 'API key saved under {ref}.',
+      'Stored credential cleared under {ref}. If an environment fallback exists, it may still be used.': 'Stored credential cleared under {ref}. If an environment fallback exists, it may still be used.',
+      'Could not save API key: {error}': 'Could not save API key: {error}',
+      'Could not clear API key: {error}': 'Could not clear API key: {error}',
+      'The API key is stored in the DSH credential store under {ref} and is never written to the plugin configuration or history. Saving replaces the credential used by every feature that shares this reference.': 'The API key is stored in the DSH credential store under {ref} and is never written to the plugin configuration or history. Saving replaces the credential used by every feature that shares this reference.',
+      'Stored credential preview: {masked}': 'Stored credential preview: {masked}',
+      'Credential storage is unavailable in this profile.': 'Credential storage is unavailable in this profile.',
+      'Save settings first to apply the new credential reference before changing its key.': 'Save settings first to apply the new credential reference before changing its key.',
+      'Clearing affects every feature that uses {ref}.': 'Clearing affects every feature that uses {ref}.',
+      'Enter a new key to replace the stored one': 'Enter a new key to replace the stored one',
+      'Enter your QwenCloud API key': 'Enter your QwenCloud API key',
     }
 
     const ZH = {
@@ -140,6 +157,23 @@ window.__ModuleLoader__.load({
       'Preview of {prompt}': '{prompt} 的预览',
       'Request failed.': '请求失败。',
       'Request failed ({status}).': '请求失败（{status}）。',
+      'API key': 'API 密钥',
+      'Enter an API key.': '请输入 API 密钥。',
+      'Saving key…': '正在保存密钥…',
+      'Save key': '保存密钥',
+      'Clear stored key': '清除已保存的密钥',
+      'Confirm clear': '确认清除',
+      'API key saved under {ref}.': 'API 密钥已保存到 {ref}。',
+      'Stored credential cleared under {ref}. If an environment fallback exists, it may still be used.': '已清除 {ref} 下保存的凭据。如果存在环境回退，仍可能继续使用。',
+      'Could not save API key: {error}': '无法保存 API 密钥：{error}',
+      'Could not clear API key: {error}': '无法清除 API 密钥：{error}',
+      'The API key is stored in the DSH credential store under {ref} and is never written to the plugin configuration or history. Saving replaces the credential used by every feature that shares this reference.': 'API 密钥保存在 {ref} 下的 DSH 凭据存储中，绝不会写入插件配置或历史记录。保存会替换所有共享此引用的功能所使用的凭据。',
+      'Stored credential preview: {masked}': '已保存凭据的预览：{masked}',
+      'Credential storage is unavailable in this profile.': '此 profile 中无法使用凭据存储。',
+      'Save settings first to apply the new credential reference before changing its key.': '请先保存设置以应用新的凭据引用，然后再更改其密钥。',
+      'Clearing affects every feature that uses {ref}.': '清除会影响所有使用 {ref} 的功能。',
+      'Enter a new key to replace the stored one': '输入新密钥以替换已保存的密钥',
+      'Enter your QwenCloud API key': '输入你的 QwenCloud API 密钥',
     }
 
     const CSS = `
@@ -502,6 +536,9 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false)
       const [error, setError] = useState('')
       const [notice, setNotice] = useState(null)
+      const [apiKey, setApiKey] = useState('')
+      const [keyBusy, setKeyBusy] = useState('')
+      const [confirmClearKey, setConfirmClearKey] = useState(false)
 
       const load = useCallback(async (quiet = false) => {
         if (!quiet) setLoading(true)
@@ -509,6 +546,8 @@ window.__ModuleLoader__.load({
           const value = await call('config/get')
           setMeta(value)
           setDraft(toDraft(value.config ?? {}))
+          setApiKey('')
+          setConfirmClearKey(false)
           setError('')
         } catch (err) {
           setError(errorText(err))
@@ -523,6 +562,10 @@ window.__ModuleLoader__.load({
 
       const update = (field, value) => {
         setDraft(previous => ({ ...previous, [field]: value }))
+        if (field === 'apiKeyEnv') {
+          setApiKey('')
+          setConfirmClearKey(false)
+        }
         setNotice(null)
       }
 
@@ -534,6 +577,8 @@ window.__ModuleLoader__.load({
             if (value && value.config && sameConfig(value.config, target)) {
               setMeta(value)
               setDraft(toDraft(value.config))
+              setApiKey('')
+              setConfirmClearKey(false)
               return true
             }
           } catch {
@@ -614,6 +659,54 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const saveKey = async (event) => {
+        event.preventDefault()
+        if (!meta || meta.keyEditable === false || keyBusy) return
+        if (draft.apiKeyEnv.trim() !== meta.config.apiKeyEnv) return
+        const key = apiKey.trim()
+        if (key === '') {
+          setNotice({ tone: 'error', text: t('Enter an API key.') })
+          return
+        }
+        setKeyBusy('save')
+        setNotice(null)
+        try {
+          await call('config/key/set', { apiKey: key })
+          setApiKey('')
+          setConfirmClearKey(false)
+          await load(true)
+          setNotice({ tone: 'success', text: t('API key saved under {ref}.', { ref: meta.config.apiKeyEnv }) })
+        } catch (err) {
+          setNotice({ tone: 'error', text: t('Could not save API key: {error}', { error: errorText(err) }) })
+        } finally {
+          setKeyBusy('')
+        }
+      }
+
+      const clearKey = async () => {
+        if (!meta || meta.keyEditable === false || keyBusy) return
+        setKeyBusy('clear')
+        setNotice(null)
+        try {
+          await call('config/key/clear')
+          setConfirmClearKey(false)
+          setApiKey('')
+          await load(true)
+          setNotice({
+            tone: 'success',
+            text: t('Stored credential cleared under {ref}. If an environment fallback exists, it may still be used.', { ref: meta.config.apiKeyEnv }),
+          })
+        } catch (err) {
+          setConfirmClearKey(false)
+          setNotice({ tone: 'error', text: t('Could not clear API key: {error}', { error: errorText(err) }) })
+        } finally {
+          setKeyBusy('')
+        }
+      }
+
+      const referenceChanged = Boolean(meta && draft.apiKeyEnv.trim() !== meta.config.apiKeyEnv)
+      const keyEditable = Boolean(meta && meta.keyEditable !== false && !referenceChanged)
+
       if (view !== 'page') {
         return h('span', null, t('Configure Qwen Image model, endpoint, timeout, and retry policy.'))
       }
@@ -665,16 +758,53 @@ window.__ModuleLoader__.load({
                   h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: saving, onClick: () => { void load() } }, t('Reload')),
                 ),
               ),
-              h('div', { className: 'dsh-imaging-inset' },
+              h('form', { className: 'dsh-imaging-inset', onSubmit: saveKey },
+                h('h3', { style: { margin: 0, fontSize: '14px', fontWeight: 600 } }, t('API key')),
                 h('div', { className: 'dsh-imaging-state' },
                   h('span', { className: `dsh-imaging-dot${meta.keyReady ? '' : ' is-missing'}` }),
                   h('span', null, meta.keyReady
                     ? t('Credential available under {ref}.', { ref: meta.config.apiKeyEnv })
                     : t('Credential missing under {ref}. Add it in DSH credentials before generating images.', { ref: meta.config.apiKeyEnv })),
                 ),
-                h('div', { className: 'dsh-imaging-help' }, t('Credentials are managed by DSH and are never stored or displayed here.')),
-                h('div', { className: 'dsh-imaging-help' }, t('History file: {path}', { path: meta.historyFile ?? '' })),
+                meta.keyMasked
+                  ? h('div', { className: 'dsh-imaging-help' }, t('Stored credential preview: {masked}', { masked: meta.keyMasked }))
+                  : null,
+                h('label', { className: 'dsh-imaging-field' },
+                  h('span', { className: 'dsh-imaging-label' }, t('API key')),
+                  h('input', {
+                    className: 'dsh-imaging-input',
+                    type: 'password',
+                    autoComplete: 'new-password',
+                    value: apiKey,
+                    placeholder: meta.keyReady ? t('Enter a new key to replace the stored one') : t('Enter your QwenCloud API key'),
+                    disabled: keyBusy !== '' || !keyEditable,
+                    onChange: event => { setApiKey(event.target.value); setNotice(null) },
+                  }),
+                ),
+                h('div', { className: 'dsh-imaging-help' }, t('The API key is stored in the DSH credential store under {ref} and is never written to the plugin configuration or history. Saving replaces the credential used by every feature that shares this reference.', { ref: meta.config.apiKeyEnv })),
+                referenceChanged
+                  ? h('div', { className: 'dsh-imaging-help', role: 'status' }, t('Save settings first to apply the new credential reference before changing its key.'))
+                  : null,
+                meta.keyEditable === false
+                  ? h('div', { className: 'dsh-imaging-banner is-error', role: 'status', style: { marginBottom: 0 } }, t('Credential storage is unavailable in this profile.'))
+                  : null,
+                confirmClearKey
+                  ? h('div', { className: 'dsh-imaging-help', role: 'status' }, t('Clearing affects every feature that uses {ref}.', { ref: meta.config.apiKeyEnv }))
+                  : null,
+                h('div', { className: 'dsh-imaging-config-actions' },
+                  h('button', { type: 'submit', className: 'dsh-imaging-btn is-primary', disabled: keyBusy !== '' || !keyEditable || apiKey.trim() === '' }, keyBusy === 'save' ? t('Saving key…') : t('Save key')),
+                  meta.keyStored && !confirmClearKey
+                    ? h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: keyBusy !== '' || !keyEditable, onClick: () => setConfirmClearKey(true) }, t('Clear stored key'))
+                    : null,
+                  meta.keyStored && confirmClearKey
+                    ? h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: keyBusy !== '' || !keyEditable, onClick: () => { void clearKey() } }, t('Confirm clear'))
+                    : null,
+                  confirmClearKey
+                    ? h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: keyBusy !== '', onClick: () => setConfirmClearKey(false) }, t('Cancel'))
+                    : null,
+                ),
               ),
+              h('div', { className: 'dsh-imaging-help' }, t('History file: {path}', { path: meta.historyFile ?? '' })),
             )
             : null,
       )

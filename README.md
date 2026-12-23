@@ -17,9 +17,9 @@ A community plugin for DSH. It is not an official DeepSeek or QwenCloud project.
 - **Local storage and preview** — original bytes are saved under `$DSH_HOME/imaging`, while a normalized copy returns as a DSH image attachment and is visible in chat.
 - **History** — successful generations and edits are appended to `$DSH_HOME/imaging/manifest.jsonl`; `imaging_history` returns the newest records without calling the API.
 - **Sidebar gallery** — the **Imaging** entry opens the latest 20 history records with a preview, prompt, and metadata. A card can copy the prompt, run the operation again, or edit the first image of the record.
-- **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit. Saving uses the DSH configuration editor and reloads the plugin.
+- **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, plus a write-only API key field. Saving settings uses the DSH configuration editor and reloads the plugin; saving or clearing the key uses the DSH credential store without a reload.
 - **Quality controls** — `imaging_generate` supports `promptExtendMode` (`direct`/`agent`) and `enableThinking`; both image tools accept size, image count, negative prompt, seed, and watermark.
-- **DSH credentials** — the key is resolved for each call from the DSH credential store as `QWENCLOUD_API_KEY`; the reference name can be changed in configuration. The key is never returned in tool output or stored in history or configuration.
+- **DSH credentials** — the key is resolved for each call from the DSH credential store as `QWENCLOUD_API_KEY`; the reference name can be changed in configuration, and the settings form can replace or clear the stored value. The key is never returned in tool output or stored in history or configuration.
 - **Failure resilience** — HTTP 429 is retried a limited number of times. HTTP 5xx errors and timeouts are not retried automatically, avoiding the risk of double billing. A failed local file or attachment write does not remove access to the other copy of the result.
 - **No npm dependencies** — the Host uses only Node.js built-ins and the client uses the React provided by DSH; there is no build step.
 - **Two UI languages** — English and Chinese.
@@ -81,9 +81,9 @@ The package defaults to:
 | `timeoutMs` | `600000` | Per-request timeout in ms, from 1000 to 3600000. |
 | `rateLimitRetries` | `2` | Number of retries for HTTP 429 only, from 0 to 5. |
 
-The configuration has no field for a literal API key. Changing the key in the credential store takes effect on the next tool call without a restart. If the QwenCloud provider uses a different credential reference, set it in `apiKeyEnv`.
+The configuration has no field for a literal API key. Use the write-only API key field on the plugin settings page, or store the key in DSH credentials directly. Changing the key takes effect on the next tool call without a restart. If the QwenCloud provider uses a different credential reference, set it in `apiKeyEnv`.
 
-In version 0.3.0, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit. Saving goes through the DSH configuration editor and reloads the plugin. The form does not accept a key — the key stays in the DSH credential store, and the form only reports whether the referenced credential is available.
+In version 0.3.1, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
 
 You can also change the endpoint, model, or other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
@@ -213,11 +213,14 @@ Gallery actions call the QwenCloud API directly through the Host, without the ch
 
 ### Settings in Plugins
 
-Open the `dsh-imaging-plugin` page under **Plugins**. The settings form saves through the DSH configuration editor; after saving, the plugin reloads, so an active request may be interrupted. The form does not accept secrets — you provide the reference name, and credential availability is read-only from DSH.
+Open the `dsh-imaging-plugin` page under **Plugins**. Saving settings uses the DSH configuration editor; after saving, the plugin reloads, so an active request may be interrupted.
+
+The **API key** field is separate and write-only. **Save key** stores the value through DSH `credentials.set` under the configured reference, and **Clear stored key** removes the stored value through `credentials.unset`; neither action reloads the plugin. The full key is never displayed — the form shows availability and, when DSH provides one, a masked preview. Saving replaces the credential used by every feature that shares the reference; clearing affects those features too and may reveal an environment fallback. If you change the credential reference, save the settings first and then enter the key for the new reference.
 
 ## Storage, privacy, and cost
 
 - Prompts, request parameters, the key in the `Authorization` header, and local input images sent as `data:` URLs go only to the configured QwenCloud endpoint. Changing `baseURL` sends the data to a different address.
+- The API key is stored by the DSH credential store under the reference in `apiKeyEnv`. The settings form sends it only over the authenticated local Host route and never writes it to plugin configuration or history. Clearing removes the stored value under that reference and may make an environment fallback active again.
 - If you supply a public URL in `images`, QwenCloud downloads that resource itself. Use only addresses that may be disclosed to the service; do not provide private addresses requiring authorization.
 - Original output image bytes are saved under `outputDir` with a unique filename; files are not deleted automatically.
 - If the local file write fails, the image may still return as an inline preview with a warning about the missing local copy. When creating an attachment also fails, the tool returns an error with the reason.
@@ -227,13 +230,13 @@ Open the `dsh-imaging-plugin` page under **Plugins**. The settings form saves th
 - Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by QwenCloud according to the selected model and region. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
 - After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Limitations of version 0.3.0
+## Limitations of version 0.3.1
 
 - Synchronous requests only; QwenCloud's asynchronous mode is not implemented.
 - The gallery shows the latest 20 records and only the first image of each record (with a count of the others). There is no fullscreen preview, comparison, or choice of another image from a record for editing.
 - Records created before 0.3.0 have no DSH attachment reference, so their preview loads the original file rather than the smaller variant.
 - There is no history cleanup tool in the UI; edit `manifest.jsonl` to remove records. Removing a record does not delete image files.
-- The settings form does not manage the API key — it changes only the credential reference. Saving reloads the plugin.
+- The API key field is write-only; the full stored key is never displayed. Saving or clearing it applies to every feature that uses the same DSH credential reference.
 - No automatic retries for HTTP 5xx errors or timeouts; only HTTP 429 is retried.
 - Editing is prompt-based; there are no masks, local inpainting, or a dedicated face-preservation mode.
 - History covers only calls made since version 0.2.0 (the first version with a manifest); earlier images are not imported automatically.
@@ -258,8 +261,9 @@ Open the `dsh-imaging-plugin` page under **Plugins**. The settings form saves th
 | HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
 | HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
 | Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
-| The **Imaging** panel or the settings section is missing | Check that the 0.3.0 package is enabled in the same profile and refresh the DSH page after updating. |
+| The **Imaging** panel or the settings section is missing | Check that the 0.3.1 package is enabled in the same profile and refresh the DSH page after updating. |
 | Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
+| API key could not be saved or cleared | Read the form message; credential storage must be available in the current profile and the configured `apiKeyEnv` reference must be valid. |
 | The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |
 | No `imaging_*` tools in a new session | Whether the package is enabled under **Plugins** in the same profile, whether the DSH version meets the requirement, and whether the preset exposes tools. |
 

@@ -284,6 +284,14 @@ export async function resolveApiKey(ctx, apiKeyEnv = DEFAULT_API_KEY_ENV) {
   return { key: '', source: '' }
 }
 
+function normalizeApiKeyValue(value) {
+  if (typeof value !== 'string') throw new Error('API key must be a non-empty string')
+  const key = value.trim()
+  if (key === '') throw new Error('API key must be a non-empty string')
+  if (/[\u0000-\u001f\u007f]/.test(key)) throw new Error('API key contains invalid control characters')
+  return key
+}
+
 function argumentsFrom(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
@@ -1306,6 +1314,21 @@ export function createImagingService(ctx, rawConfig = {}) {
 
     async settings() {
       const status = await service.status()
+      const credentials = optionalService(ctx, 'credentials')
+      let keyMasked = null
+      if (credentials && typeof credentials.describe === 'function') {
+        try {
+          const info = await credentials.describe(config.apiKeyEnv)
+          if (info && typeof info.masked === 'string' && info.masked !== '') keyMasked = info.masked
+        } catch {
+          // A describe failure must not hide the rest of the settings form.
+        }
+      }
+      const keyEditable = Boolean(
+        credentials
+        && typeof credentials.set === 'function'
+        && typeof credentials.unset === 'function',
+      )
       return {
         config: {
           baseURL: config.baseURL,
@@ -1317,9 +1340,31 @@ export function createImagingService(ctx, rawConfig = {}) {
         },
         keyReady: status.keyReady,
         keySource: status.keySource,
+        keyMasked,
+        keyStored: Boolean(keyMasked),
+        keyEditable,
         historyFile: status.historyFile,
         configEditable: status.configEditable,
       }
+    },
+
+    async saveApiKey(value) {
+      const credentials = optionalService(ctx, 'credentials')
+      if (!credentials || typeof credentials.set !== 'function') {
+        throw new Error('Credential storage is unavailable in this profile')
+      }
+      const key = normalizeApiKeyValue(value)
+      await credentials.set(config.apiKeyEnv, key)
+      return { saved: true, apiKeyEnv: config.apiKeyEnv }
+    },
+
+    async clearApiKey() {
+      const credentials = optionalService(ctx, 'credentials')
+      if (!credentials || typeof credentials.unset !== 'function') {
+        throw new Error('Credential storage is unavailable in this profile')
+      }
+      await credentials.unset(config.apiKeyEnv)
+      return { cleared: true, apiKeyEnv: config.apiKeyEnv }
     },
 
     async saveSettings(input = {}) {
@@ -1400,6 +1445,10 @@ export async function handleImagingRpc(service, endpoint, payload, exec = {}) {
       return service.settings()
     case 'config/save':
       return service.saveSettings(input)
+    case 'config/key/set':
+      return service.saveApiKey(typeof input.apiKey === 'string' ? input.apiKey : '')
+    case 'config/key/clear':
+      return service.clearApiKey()
     default:
       throw new Error(`Unknown imaging RPC endpoint: ${endpoint}`)
   }
@@ -1446,7 +1495,7 @@ export function createImagingRpcHandler(service) {
           responseJson(response, 405, { ok: false, error: { code: 'imaging/method', message: 'Method not allowed' } })
           return
         }
-        if (!/^[a-z]+(?:\/[a-z]+)?$/.test(endpoint)) {
+        if (!/^[a-z]+(?:\/[a-z]+)*$/.test(endpoint)) {
           responseJson(response, 404, { ok: false, error: { code: 'imaging/method', message: 'Unknown endpoint' } })
           return
         }
