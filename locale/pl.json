@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Generowanie obrazów",
-    "description": "Generuje obrazy w rozmowie za pomocą QwenCloud Qwen Image 3.0. Dodaje narzędzia imaging_generate, imaging_status i imaging_models. imaging_generate tworzy obrazy z opisu tekstowego, domyślnie zapisuje je w $DSH_HOME/imaging i zwraca podgląd w rozmowie, gdy dostępna jest usługa załączników. Tylko tekst na obraz. Wymaga klucza API QwenCloud z Frankfurtu; domyślnie korzysta z referencji QWENCLOUD_API_KEY."
+    "title": "Generowanie i edycja obrazów",
+    "description": "Generuje i edytuje obrazy w rozmowie za pomocą QwenCloud Qwen Image 3.0. Dodaje narzędzia imaging_generate, imaging_edit, imaging_history, imaging_status i imaging_models. Twórz obrazy z opisu albo edytuj od 1 do 3 istniejących obrazów, podając dozwoloną ścieżkę lokalną lub publiczny URL. Wyniki są domyślnie zapisywane w $DSH_HOME/imaging, trafiają do lokalnego manifestu historii i wracają jako podgląd w rozmowie, gdy dostępna jest usługa załączników. Wymaga klucza API QwenCloud z Frankfurtu; domyślnie korzysta z referencji QWENCLOUD_API_KEY."
   }
 }

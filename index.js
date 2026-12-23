@@ -1,10 +1,10 @@
-/** Host tools for Qwen Image generation through QwenCloud's OpenAI-compatible API. */
+/** Host tools for Qwen Cloud Qwen Image generation and editing through its OpenAI-compatible API. */
 
-import { randomBytes } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, realpathSync } from 'node:fs'
+import { appendFile, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export const inject = ['tools']
 
@@ -20,8 +20,16 @@ const SUPPORTED_MODEL_IDS = new Set(SUPPORTED_MODELS.map(model => model.id))
 const DEFAULT_TIMEOUT_MS = 600_000
 const MIN_TIMEOUT_MS = 1_000
 const MAX_TIMEOUT_MS = 3_600_000
+const DEFAULT_RATE_LIMIT_RETRIES = 2
+const MAX_RATE_LIMIT_RETRIES = 5
+const MAX_RETRY_DELAY_MS = 30_000
 const MAX_IMAGES = 6
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024
+const MAX_REFERENCE_IMAGES = 3
+const MAX_REFERENCE_IMAGE_BYTES = 10 * 1024 * 1024
+const HISTORY_DEFAULT_LIMIT = 10
+const HISTORY_MAX_LIMIT = 50
+const MANIFEST_FILE_NAME = 'manifest.jsonl'
 const SIZE_RE = /^(\d{2,5})[x*](\d{2,5})$/
 const MIN_IMAGE_PIXELS = 512 * 512
 const MAX_IMAGE_PIXELS = 2048 * 2048
@@ -34,8 +42,17 @@ const MIME_EXT = {
   'image/gif': '.gif',
 }
 
+const SIZE_DESCRIPTION =
+  'Output size as WIDTHxHEIGHT (x or * separator), for example 1024x1024, or auto. '
+  + 'Total area must be from 262144 to 4194304 pixels with an aspect ratio from 1:8 to 8:1. '
+  + 'Defaults to 1024x1024.'
+
 function dshHome() {
   return process.env.DSH_HOME || join(homedir(), '.dsh')
+}
+
+function manifestFile() {
+  return join(dshHome(), 'imaging', MANIFEST_FILE_NAME)
 }
 
 function normalizeBaseURL(value) {
@@ -110,10 +127,17 @@ export function normalizeConfig(raw = {}) {
       throw new Error(`timeoutMs must be an integer between ${MIN_TIMEOUT_MS} and ${MAX_TIMEOUT_MS}`)
     }
   }
+  let rateLimitRetries = DEFAULT_RATE_LIMIT_RETRIES
+  if (input.rateLimitRetries !== undefined && input.rateLimitRetries !== null) {
+    rateLimitRetries = Number(input.rateLimitRetries)
+    if (!Number.isInteger(rateLimitRetries) || rateLimitRetries < 0 || rateLimitRetries > MAX_RATE_LIMIT_RETRIES) {
+      throw new Error(`rateLimitRetries must be an integer between 0 and ${MAX_RATE_LIMIT_RETRIES}`)
+    }
+  }
   const outputDir = input.outputDir === undefined || input.outputDir === null || String(input.outputDir).trim() === ''
     ? join(dshHome(), 'imaging')
     : resolve(String(input.outputDir).trim())
-  return Object.freeze({ baseURL, model, apiKeyEnv, timeoutMs, outputDir })
+  return Object.freeze({ baseURL, model, apiKeyEnv, timeoutMs, rateLimitRetries, outputDir })
 }
 
 function boundedInteger(value, fallback, minimum, maximum, name) {
@@ -131,7 +155,7 @@ function optionalBoolean(value, name) {
 }
 
 /** Translate model arguments into the JSON body accepted by the QwenCloud Images API. */
-export function buildImageRequest(args = {}, config = {}) {
+export function buildImageRequest(args = {}, config = {}, options = {}) {
   if (args === null || typeof args !== 'object' || Array.isArray(args)) {
     throw new Error('arguments must be an object')
   }
@@ -159,6 +183,24 @@ export function buildImageRequest(args = {}, config = {}) {
   const promptExtend = optionalBoolean(args.promptExtend, 'promptExtend')
   if (promptExtend !== undefined) body.prompt_extend = promptExtend
 
+  const allowPromptControls = options?.allowPromptControls !== false
+  if (args.promptExtendMode !== undefined && args.promptExtendMode !== null) {
+    if (!allowPromptControls) {
+      throw new Error('promptExtendMode is only supported for text-to-image generation')
+    }
+    if (args.promptExtendMode !== 'direct' && args.promptExtendMode !== 'agent') {
+      throw new Error('promptExtendMode must be direct or agent')
+    }
+    body.prompt_extend_mode = args.promptExtendMode
+  }
+  const enableThinking = optionalBoolean(args.enableThinking, 'enableThinking')
+  if (enableThinking !== undefined) {
+    if (!allowPromptControls) {
+      throw new Error('enableThinking is only supported for text-to-image generation')
+    }
+    body.enable_thinking = enableThinking
+  }
+
   if (args.seed !== undefined && args.seed !== null) {
     body.seed = boundedInteger(args.seed, 0, 0, 2_147_483_647, 'seed')
   }
@@ -166,6 +208,25 @@ export function buildImageRequest(args = {}, config = {}) {
   const watermark = optionalBoolean(args.watermark, 'watermark')
   if (watermark !== undefined) body.watermark = watermark
 
+  return body
+}
+
+/** Translate edit arguments into a request body with 1-3 reference image values. */
+export function buildEditRequest(args = {}, config = {}) {
+  if (args === null || typeof args !== 'object' || Array.isArray(args)) {
+    throw new Error('arguments must be an object')
+  }
+  if (!Array.isArray(args.images) || args.images.length < 1 || args.images.length > MAX_REFERENCE_IMAGES) {
+    throw new Error(`images must be an array of 1 to ${MAX_REFERENCE_IMAGES} local paths or http(s) URLs`)
+  }
+  const images = args.images.map(value => {
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new Error('each entry in images must be a non-empty path or URL string')
+    }
+    return value.trim()
+  })
+  const body = buildImageRequest(args, config, { allowPromptControls: false })
+  body.image = images.length === 1 ? images[0] : images
   return body
 }
 
@@ -225,6 +286,179 @@ export async function resolveApiKey(ctx, apiKeyEnv = DEFAULT_API_KEY_ENV) {
 
 function argumentsFrom(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+}
+
+function optionalService(ctx, name) {
+  try {
+    return typeof ctx?.get === 'function' ? ctx.get(name) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function attachmentService(ctx) {
+  return optionalService(ctx, 'attachments')
+}
+
+function workspaceDirectory(ctx, exec) {
+  const session = exec?.agent?.session
+  if (!session) return undefined
+  const service = optionalService(ctx, 'workingDirectory')
+  if (service && typeof service.get === 'function') {
+    try {
+      const directory = service.get(session)
+      if (typeof directory === 'string' && directory.trim() !== '') return resolve(directory)
+    } catch {
+      // Fall back to the session cwd below.
+    }
+  }
+  if (typeof session.cwd === 'string' && session.cwd.trim() !== '') return resolve(session.cwd)
+  return undefined
+}
+
+function comparablePath(value) {
+  return process.platform === 'win32' ? value.toLowerCase() : value
+}
+
+function isWithinDirectory(root, candidate) {
+  const rel = relative(comparablePath(resolve(root)), comparablePath(resolve(candidate)))
+  return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`))
+}
+
+function allowedReferenceRoots(ctx, config, exec) {
+  const roots = [
+    resolve(config.outputDir),
+    join(dshHome(), 'imaging'),
+    join(dshHome(), 'attachments'),
+  ]
+  const workspace = workspaceDirectory(ctx, exec)
+  if (workspace) roots.push(workspace)
+  return [...new Set(roots)]
+}
+
+function canonicalRoots(roots) {
+  const found = []
+  for (const root of roots) {
+    try {
+      if (existsSync(root)) found.push(realpathSync(root))
+    } catch {
+      // A root that cannot be resolved cannot authorize a reference image.
+    }
+  }
+  return found
+}
+
+/** Identify input formats accepted by the QwenCloud editing endpoint. */
+export function sniffReferenceImageType(buffer) {
+  if (
+    buffer.length >= 8
+    && buffer[0] === 0x89
+    && buffer[1] === 0x50
+    && buffer[2] === 0x4e
+    && buffer[3] === 0x47
+    && buffer[4] === 0x0d
+    && buffer[5] === 0x0a
+    && buffer[6] === 0x1a
+    && buffer[7] === 0x0a
+  ) return 'image/png'
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  if (
+    buffer.length >= 12
+    && buffer.toString('latin1', 0, 4) === 'RIFF'
+    && buffer.toString('latin1', 8, 12) === 'WEBP'
+  ) return 'image/webp'
+  if (buffer.length >= 6 && /^GIF8[79]a$/.test(buffer.toString('latin1', 0, 6))) {
+    return 'image/gif'
+  }
+  if (buffer.length >= 2 && buffer[0] === 0x42 && buffer[1] === 0x4d) return 'image/bmp'
+  if (
+    buffer.length >= 4
+    && ((buffer[0] === 0x49 && buffer[1] === 0x49 && buffer[2] === 0x2a && buffer[3] === 0x00)
+      || (buffer[0] === 0x4d && buffer[1] === 0x4d && buffer[2] === 0x00 && buffer[3] === 0x2a))
+  ) return 'image/tiff'
+  return ''
+}
+
+/** Validate and read 1-3 local images or http(s) URLs for the editing endpoint. */
+export async function resolveReferenceImages(ctx, config, exec, images) {
+  if (!Array.isArray(images) || images.length < 1 || images.length > MAX_REFERENCE_IMAGES) {
+    throw new Error(`images must be an array of 1 to ${MAX_REFERENCE_IMAGES} local paths or http(s) URLs`)
+  }
+  const roots = allowedReferenceRoots(ctx, config, exec)
+  const resolvedRoots = canonicalRoots(roots)
+  const workspace = workspaceDirectory(ctx, exec)
+  const values = []
+  const sources = []
+
+  for (const raw of images) {
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      throw new Error('each entry in images must be a non-empty path or URL string')
+    }
+    const entry = raw.trim()
+
+    if (/^https?:\/\//i.test(entry)) {
+      let url
+      try {
+        url = new URL(entry)
+      } catch {
+        throw new Error(`Invalid reference image URL: ${entry}`)
+      }
+      if (url.username || url.password) {
+        throw new Error('Reference image URL must not contain credentials')
+      }
+      values.push(url.href)
+      sources.push(url.href)
+      continue
+    }
+
+    if (!/^[A-Za-z]:[\\/]/.test(entry) && /^[A-Za-z][A-Za-z0-9+.-]*:/.test(entry)) {
+      throw new Error(`Unsupported reference image URL scheme: ${entry}`)
+    }
+    if (!isAbsolute(entry) && !workspace) {
+      throw new Error(
+        `Relative reference image path "${entry}" needs an active session working directory; use an absolute path instead`,
+      )
+    }
+
+    const candidate = isAbsolute(entry) ? resolve(entry) : resolve(workspace, entry)
+    if (!roots.some(root => isWithinDirectory(root, candidate))) {
+      throw new Error(
+        `Local reference image is outside the allowed image directories (${roots.join(', ')}): ${entry}`,
+      )
+    }
+
+    let canonical
+    try {
+      canonical = await realpath(candidate)
+    } catch {
+      throw new Error(`Reference image file not found: ${entry}`)
+    }
+    if (!resolvedRoots.some(root => isWithinDirectory(root, canonical))) {
+      throw new Error(`Reference image resolves outside the allowed image directories: ${entry}`)
+    }
+    const info = await stat(canonical)
+    if (!info.isFile()) throw new Error(`Reference image is not a regular file: ${entry}`)
+    if (info.size === 0) throw new Error(`Reference image is empty: ${entry}`)
+    if (info.size > MAX_REFERENCE_IMAGE_BYTES) {
+      throw new Error(`Reference image exceeds the 10 MiB limit: ${entry}`)
+    }
+    const buffer = await readFile(canonical)
+    if (buffer.byteLength > MAX_REFERENCE_IMAGE_BYTES) {
+      throw new Error(`Reference image exceeds the 10 MiB limit: ${entry}`)
+    }
+    const mediaType = sniffReferenceImageType(buffer)
+    if (!mediaType) {
+      throw new Error(
+        `Unsupported reference image format for ${entry}; use JPEG, PNG, WEBP, GIF, BMP, or TIFF`,
+      )
+    }
+    values.push(`data:${mediaType};base64,${buffer.toString('base64')}`)
+    sources.push(canonical)
+  }
+
+  return { values, sources }
 }
 
 function responseError(response, text) {
@@ -320,6 +554,13 @@ export async function decodeImages(parsed, signal) {
   return images
 }
 
+function abortReason(signal) {
+  if (signal?.reason instanceof Error) return signal.reason
+  const error = new Error('Operation aborted')
+  error.name = 'AbortError'
+  return error
+}
+
 async function runWithTimeout(callerSignal, timeoutMs, operation) {
   const controller = new AbortController()
   let timedOut = false
@@ -335,12 +576,7 @@ async function runWithTimeout(callerSignal, timeoutMs, operation) {
     return await operation(controller.signal)
   } catch (error) {
     if (timedOut) throw new Error(`QwenCloud image request timed out after ${timeoutMs} ms`)
-    if (callerSignal?.aborted) {
-      if (callerSignal.reason instanceof Error) throw callerSignal.reason
-      const aborted = new Error('Operation aborted')
-      aborted.name = 'AbortError'
-      throw aborted
-    }
+    if (callerSignal?.aborted) throw abortReason(callerSignal)
     throw error
   } finally {
     clearTimeout(timer)
@@ -348,26 +584,36 @@ async function runWithTimeout(callerSignal, timeoutMs, operation) {
   }
 }
 
-function attachmentService(ctx) {
-  try {
-    return typeof ctx?.get === 'function' ? ctx.get('attachments') : undefined
-  } catch {
-    return undefined
-  }
+function retryAfterDelayMs(header) {
+  if (!header) return undefined
+  const seconds = Number(header)
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000
+  const date = Date.parse(header)
+  if (!Number.isNaN(date)) return Math.max(0, date - Date.now())
+  return undefined
 }
 
-async function generateImage(ctx, config, args, exec) {
-  const body = buildImageRequest(args, config)
-  const key = await resolveApiKey(ctx, config.apiKeyEnv)
-  if (!key.key) {
-    throw new Error(
-      `No API key found under ${config.apiKeyEnv}. Save that credential in DSH or set apiKeyEnv `
-      + 'to the name of an existing QwenCloud credential reference.',
-    )
-  }
+function waitForRetry(ms, signal) {
+  return new Promise((resolvePromise, reject) => {
+    if (signal?.aborted) {
+      reject(abortReason(signal))
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(abortReason(signal))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolvePromise()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
 
+async function callImageApi(config, key, body, signal) {
   const endpoint = apiEndpoint(config.baseURL)
-  const result = await runWithTimeout(exec?.signal, config.timeoutMs, async signal => {
+  for (let attempt = 0; ; attempt += 1) {
     let response
     try {
       response = await fetch(endpoint, {
@@ -382,13 +628,30 @@ async function generateImage(ctx, config, args, exec) {
       })
     } catch (error) {
       if (signal.aborted) throw error
-      throw new Error(
-        `Could not reach QwenCloud: ${error instanceof Error ? error.message : String(error)}`,
-        { cause: error },
-      )
+      throw new Error(`Could not reach QwenCloud: ${errorMessage(error)}`, { cause: error })
     }
+
     const text = await response.text()
-    if (!response.ok) throw responseError(response, text)
+    if (response.status === 429 && attempt < config.rateLimitRetries) {
+      const requested = retryAfterDelayMs(response.headers.get('retry-after'))
+      const delay = Math.min(requested ?? Math.min(1000 * (2 ** attempt), 8000), MAX_RETRY_DELAY_MS)
+      await waitForRetry(delay, signal)
+      continue
+    }
+    if (!response.ok) {
+      const error = responseError(response, text)
+      if (response.status === 429) {
+        error.message += ` (rate limit still active after ${attempt} retr${attempt === 1 ? 'y' : 'ies'})`
+      }
+      if (response.status === 401) {
+        error.message += ` Check that ${config.apiKeyEnv} contains a valid QwenCloud key for the configured region.`
+      }
+      if (response.status >= 500) {
+        error.message += ' The plugin did not retry automatically because the request may already have been accepted.'
+      }
+      throw error
+    }
+
     let parsed
     try {
       parsed = JSON.parse(text)
@@ -396,9 +659,64 @@ async function generateImage(ctx, config, args, exec) {
       throw new Error(`QwenCloud returned non-JSON: ${text.slice(0, 300)}`)
     }
     const images = await decodeImages(parsed, signal)
-    return { parsed, images }
-  })
+    return { parsed, images, endpoint }
+  }
+}
 
+/** Read the local manifest, newest first, without calling QwenCloud. */
+export async function readHistory(limit = HISTORY_DEFAULT_LIMIT) {
+  const file = manifestFile()
+  let text
+  try {
+    text = await readFile(file, 'utf8')
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') {
+      return { file, total: 0, returned: 0, skippedLines: 0, entries: [] }
+    }
+    throw error
+  }
+
+  const entries = []
+  let skippedLines = 0
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue
+    try {
+      const entry = JSON.parse(line)
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) entries.push(entry)
+      else skippedLines += 1
+    } catch {
+      skippedLines += 1
+    }
+  }
+  const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, HISTORY_MAX_LIMIT) : HISTORY_DEFAULT_LIMIT
+  const latest = entries.slice(-safeLimit).reverse()
+  for (const entry of latest) {
+    if (!Array.isArray(entry.images)) continue
+    for (const image of entry.images) {
+      if (image && typeof image.path === 'string') image.exists = existsSync(image.path)
+    }
+  }
+  return { file, total: entries.length, returned: latest.length, skippedLines, entries: latest }
+}
+
+async function appendHistory(record) {
+  const file = manifestFile()
+  mkdirSync(dirname(file), { recursive: true })
+  await appendFile(file, `${JSON.stringify(record)}\n`, 'utf8')
+  return file
+}
+
+async function runImaging(ctx, config, body, exec, options = {}) {
+  const kind = options.kind === 'edit' ? 'edit' : 'generate'
+  const key = await resolveApiKey(ctx, config.apiKeyEnv)
+  if (!key.key) {
+    throw new Error(
+      `No API key found under ${config.apiKeyEnv}. Save that credential in DSH or set apiKeyEnv `
+      + 'to the name of an existing QwenCloud credential reference.',
+    )
+  }
+
+  const result = await runWithTimeout(exec?.signal, config.timeoutMs, signal => callImageApi(config, key, body, signal))
   const attachments = attachmentService(ctx)
   const canAttach = Boolean(attachments && typeof attachments.saveImage === 'function')
   let directoryError = ''
@@ -409,7 +727,7 @@ async function generateImage(ctx, config, args, exec) {
   }
   const stamp = filenameStamp()
   const batch = randomBytes(4).toString('hex')
-  const stem = safeStem(args.name)
+  const stem = safeStem(options.namePrefix)
   const saved = []
 
   for (let index = 0; index < result.images.length; index += 1) {
@@ -461,9 +779,8 @@ async function generateImage(ctx, config, args, exec) {
     )
   }
 
-  const lines = [
-    `Generated ${saved.length} image${saved.length === 1 ? '' : 's'} with ${body.model} at ${body.size}.`,
-  ]
+  const verb = kind === 'edit' ? 'Edited' : 'Generated'
+  const lines = [`${verb} ${saved.length} image${saved.length === 1 ? '' : 's'} with ${body.model} at ${body.size}.`]
   const failed = saved.filter(image => !image.path && !image.attachment)
   if (failed.length > 0) {
     lines.push(`${failed.length} image(s) could not be stored or attached.`)
@@ -488,25 +805,82 @@ async function generateImage(ctx, config, args, exec) {
     lines.push('Some images have no inline preview because their attachments could not be stored.')
   }
 
+  const usage = result.parsed.usage && typeof result.parsed.usage === 'object' && !Array.isArray(result.parsed.usage)
+    ? result.parsed.usage
+    : {}
+  const historyId = randomUUID()
+  let historyError = ''
+  try {
+    await appendHistory({
+      version: 1,
+      id: historyId,
+      createdAt: new Date().toISOString(),
+      kind,
+      model: body.model,
+      prompt: body.prompt,
+      size: body.size,
+      parameters: {
+        n: body.n,
+        ...(body.negative_prompt !== undefined ? { negativePrompt: body.negative_prompt } : {}),
+        ...(body.prompt_extend !== undefined ? { promptExtend: body.prompt_extend } : {}),
+        ...(body.prompt_extend_mode !== undefined ? { promptExtendMode: body.prompt_extend_mode } : {}),
+        ...(body.enable_thinking !== undefined ? { enableThinking: body.enable_thinking } : {}),
+        ...(body.seed !== undefined ? { seed: body.seed } : {}),
+        ...(body.watermark !== undefined ? { watermark: body.watermark } : {}),
+        ...(options.namePrefix ? { name: options.namePrefix } : {}),
+      },
+      ...(kind === 'edit' ? { sourceImages: options.sourceImages ?? [] } : {}),
+      images: retained.map(image => ({
+        fileName: image.fileName,
+        ...(image.path ? { path: image.path } : {}),
+        mediaType: image.mediaType,
+        bytes: image.bytes,
+        ...(image.width !== undefined ? { width: image.width, height: image.height } : {}),
+      })),
+      usage,
+      ...(warnings.length > 0 ? { warnings } : {}),
+    })
+  } catch (error) {
+    historyError = `Could not write imaging history to ${manifestFile()}: ${errorMessage(error)}`
+    lines.push(`Warning: ${historyError}`)
+  }
+
   return {
     message: lines.join('\n'),
     provider: 'qwencloud',
-    endpoint,
+    kind,
+    endpoint: result.endpoint,
     region: regionOf(config.baseURL),
     model: body.model,
     size: body.size,
     keySource: key.source || null,
     images: retained,
-    usage: result.parsed.usage && typeof result.parsed.usage === 'object' && !Array.isArray(result.parsed.usage)
-      ? result.parsed.usage
-      : {},
+    ...(kind === 'edit' ? { sourceImages: options.sourceImages ?? [] } : {}),
+    ...(historyError ? { historyError } : { historyId }),
+    usage,
   }
+}
+
+async function generateImage(ctx, config, args, exec) {
+  const body = buildImageRequest(args, config)
+  return runImaging(ctx, config, body, exec, { kind: 'generate', namePrefix: args.name })
+}
+
+async function editImage(ctx, config, args, exec) {
+  const body = buildEditRequest(args, config)
+  const resolution = await resolveReferenceImages(ctx, config, exec, args.images)
+  body.image = resolution.values.length === 1 ? resolution.values[0] : resolution.values
+  return runImaging(ctx, config, body, exec, {
+    kind: 'edit',
+    namePrefix: args.name,
+    sourceImages: resolution.sources,
+  })
 }
 
 function renderImages(_args, value) {
   const blocks = [{
     type: 'text',
-    text: typeof value?.message === 'string' ? value.message : 'Image generation finished.',
+    text: typeof value?.message === 'string' ? value.message : 'Image operation finished.',
   }]
   for (const image of Array.isArray(value?.images) ? value.images : []) {
     if (image?.attachment && typeof image.attachment === 'object') {
@@ -520,7 +894,50 @@ function renderJSON(_args, value) {
   return [{ type: 'text', text: JSON.stringify(value, null, 2) }]
 }
 
-/** Create the three model-facing tools bound to one plugin configuration. */
+function commonImageParameters() {
+  return {
+    model: {
+      type: 'string',
+      enum: SUPPORTED_MODELS.map(entry => entry.id),
+      description: 'Optional model id; defaults to the configured model.',
+    },
+    size: {
+      type: 'string',
+      pattern: '^(?:auto|\\d{2,5}[x*]\\d{2,5})$',
+      description: SIZE_DESCRIPTION,
+    },
+    n: {
+      type: 'integer',
+      minimum: 1,
+      maximum: MAX_IMAGES,
+      description: `Number of images to return; defaults to 1. Maximum ${MAX_IMAGES}.`,
+    },
+    negative: {
+      type: 'string',
+      description: 'Optional negative prompt describing what should not appear.',
+    },
+    promptExtend: {
+      type: 'boolean',
+      description: 'Whether the service may rewrite and expand the prompt. When omitted, the service default applies.',
+    },
+    seed: {
+      type: 'integer',
+      minimum: 0,
+      maximum: 2_147_483_647,
+      description: 'Optional random seed between 0 and 2147483647.',
+    },
+    watermark: {
+      type: 'boolean',
+      description: 'Whether to add a watermark. When omitted, the service default applies.',
+    },
+    name: {
+      type: 'string',
+      description: 'Optional filename prefix; unsafe characters are replaced.',
+    },
+  }
+}
+
+/** Create the five model-facing tools bound to one plugin configuration. */
 export function createTools(ctx, rawConfig = {}) {
   const config = normalizeConfig(rawConfig)
   return [
@@ -528,9 +945,10 @@ export function createTools(ctx, rawConfig = {}) {
       name: 'imaging_generate',
       description:
         'Generate one or more images from a text prompt with QwenCloud Qwen Image 3.0. '
-        + 'Use when the user asks to draw, illustrate, render, or create a picture. '
-        + 'Each image is saved locally and returned as an inline image. '
-        + 'Text-to-image only; each successful request is billed by QwenCloud.',
+        + 'Use when the user asks to draw, illustrate, render, or create a new picture. '
+        + 'For changing an existing image, use imaging_edit instead. '
+        + 'Images are saved locally when possible, returned inline when attachment storage succeeds, and recorded in imaging_history. '
+        + 'Each successful request is billed by QwenCloud.',
       parameters: {
         type: 'object',
         properties: {
@@ -538,43 +956,15 @@ export function createTools(ctx, rawConfig = {}) {
             type: 'string',
             description: 'Detailed image description: subject, action, composition, style, lighting, colors, and any text that must appear.',
           },
-          model: {
+          ...commonImageParameters(),
+          promptExtendMode: {
             type: 'string',
-            enum: SUPPORTED_MODELS.map(entry => entry.id),
-            description: 'Optional model id; defaults to the configured model.',
+            enum: ['direct', 'agent'],
+            description: "Prompt rewriting mode. 'direct' directly rewrites the prompt; 'agent' uses agentic prompt enhancement and is text-to-image only. When omitted, the service default applies.",
           },
-          size: {
-            type: 'string',
-            pattern: '^(?:auto|\\d{2,5}[x*]\\d{2,5})$',
-            description: 'Output size as WIDTHxHEIGHT (x or * separator), for example 1024x1024, or auto. Total area must be from 262144 to 4194304 pixels with an aspect ratio from 1:8 to 8:1. Defaults to 1024x1024.',
-          },
-          n: {
-            type: 'integer',
-            minimum: 1,
-            maximum: MAX_IMAGES,
-            description: `Number of images to generate; defaults to 1. Maximum ${MAX_IMAGES}.`,
-          },
-          negative: {
-            type: 'string',
-            description: 'Optional negative prompt describing what should not appear.',
-          },
-          promptExtend: {
+          enableThinking: {
             type: 'boolean',
-            description: 'Whether the service may rewrite and expand the prompt. When omitted, the service default applies.',
-          },
-          seed: {
-            type: 'integer',
-            minimum: 0,
-            maximum: 2_147_483_647,
-            description: 'Optional random seed between 0 and 2147483647.',
-          },
-          watermark: {
-            type: 'boolean',
-            description: 'Whether to add a watermark. When omitted, the service default applies.',
-          },
-          name: {
-            type: 'string',
-            description: 'Optional filename prefix; unsafe characters are replaced.',
+            description: 'Whether QwenCloud may use thinking mode. Effective only when promptExtend is true; omitted uses the service default.',
           },
         },
         required: ['prompt'],
@@ -591,10 +981,78 @@ export function createTools(ctx, rawConfig = {}) {
       },
     },
     {
+      name: 'imaging_edit',
+      description:
+        'Edit or transform one or more existing images with QwenCloud Qwen Image 3.0 using an instruction prompt. '
+        + 'Provide 1-3 reference images as local image paths or public http(s) URLs. '
+        + 'Local paths may point inside the current session workspace, the configured outputDir, $DSH_HOME/imaging, '
+        + 'or $DSH_HOME/attachments; JPEG, PNG, WEBP, GIF, BMP, and TIFF up to 10 MiB each are accepted. '
+        + 'Use imaging_generate to create a picture from text instead. '
+        + 'Edited images are saved locally when possible, returned inline when attachment storage succeeds, and recorded in imaging_history. '
+        + 'Each successful request is billed by QwenCloud.',
+      parameters: {
+        type: 'object',
+        properties: {
+          prompt: {
+            type: 'string',
+            description: 'Editing instruction: what to change and what to preserve in the reference image(s).',
+          },
+          images: {
+            type: 'array',
+            items: { type: 'string' },
+            minItems: 1,
+            maxItems: MAX_REFERENCE_IMAGES,
+            description: '1-3 reference images: local paths in an allowed image directory or public http(s) URLs.',
+          },
+          ...commonImageParameters(),
+        },
+        required: ['prompt', 'images'],
+        additionalProperties: false,
+      },
+      output: {
+        schema: { type: 'object' },
+        render: renderImages,
+      },
+      timeoutMs: config.timeoutMs,
+      host: 'independent',
+      async execute(args, exec) {
+        return editImage(ctx, config, argumentsFrom(args), exec)
+      },
+    },
+    {
+      name: 'imaging_history',
+      description:
+        'List recent successful Qwen Image generations and edits from the local history manifest, newest first. '
+        + 'Shows prompts, models, settings, source images for edits, and saved file paths. '
+        + 'Reads only local data and never calls QwenCloud or returns credentials.',
+      parameters: {
+        type: 'object',
+        properties: {
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: HISTORY_MAX_LIMIT,
+            description: `How many recent records to return; defaults to ${HISTORY_DEFAULT_LIMIT}.`,
+          },
+        },
+        additionalProperties: false,
+      },
+      output: {
+        schema: { type: 'object' },
+        render: renderJSON,
+      },
+      host: 'independent',
+      async execute(args) {
+        const input = argumentsFrom(args)
+        const limit = boundedInteger(input.limit, HISTORY_DEFAULT_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
+        return readHistory(limit)
+      },
+    },
+    {
       name: 'imaging_status',
       description:
-        'Show the configured Qwen Image backend, endpoint, model, output directory, timeout, '
-        + 'and whether an API key is available. Never returns the key itself.',
+        'Show the configured Qwen Image backend, endpoint, model, output directory, history file, timeout, '
+        + 'retry policy, image limits, and whether an API key is available. Never returns the key itself.',
       parameters: {
         type: 'object',
         properties: {},
@@ -618,15 +1076,18 @@ export function createTools(ctx, rawConfig = {}) {
           keyReady: Boolean(key.key),
           keySource: key.source || null,
           outputDir: config.outputDir,
+          historyFile: manifestFile(),
           timeoutMs: config.timeoutMs,
+          rateLimitRetries: config.rateLimitRetries,
           maxImages: MAX_IMAGES,
+          maxReferenceImages: MAX_REFERENCE_IMAGES,
           inlinePreview: Boolean(attachments && typeof attachments.saveImage === 'function'),
         }
       },
     },
     {
       name: 'imaging_models',
-      description: 'List the supported Qwen Image model ids and the current default model.',
+      description: 'List the supported Qwen Image model ids, the current default model, and editing limits.',
       parameters: {
         type: 'object',
         properties: {},
@@ -642,6 +1103,7 @@ export function createTools(ctx, rawConfig = {}) {
           defaultModel: config.model,
           endpoint: apiEndpoint(config.baseURL),
           region: regionOf(config.baseURL),
+          maxReferenceImages: MAX_REFERENCE_IMAGES,
           models: SUPPORTED_MODELS.map(entry => ({ ...entry })),
         }
       },

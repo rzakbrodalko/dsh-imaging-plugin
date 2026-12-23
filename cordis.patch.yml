@@ -6,3 +6,4 @@
         model: qwen-image-3.0
         apiKeyEnv: QWENCLOUD_API_KEY
         timeoutMs: 600000
+        rateLimitRetries: 2

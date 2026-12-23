@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   apiEndpoint,
   apply,
+  buildEditRequest,
   buildImageRequest,
   createTools,
   decodeImages,
   normalizeConfig,
   normalizeSize,
+  readHistory,
   resolveApiKey,
+  resolveReferenceImages,
   sniffMediaType,
+  sniffReferenceImageType,
 } from '../index.js'
 
 const PNG = Buffer.from(
@@ -38,9 +42,11 @@ const defaults = normalizeConfig({})
 assert.equal(defaults.model, 'qwen-image-3.0')
 assert.equal(defaults.apiKeyEnv, 'QWENCLOUD_API_KEY')
 assert.equal(defaults.timeoutMs, 600000)
+assert.equal(defaults.rateLimitRetries, 2)
 assert.throws(() => normalizeConfig({ apiKeyEnv: 'not a reference' }), /apiKeyEnv/)
 assert.throws(() => normalizeConfig({ model: 'unknown' }), /model must be one of/)
 assert.throws(() => normalizeConfig({ timeoutMs: 10 }), /timeoutMs/)
+assert.throws(() => normalizeConfig({ rateLimitRetries: 6 }), /rateLimitRetries/)
 assert.throws(() => normalizeConfig({ baseURL: 'file:///tmp/api' }), /http or https/)
 
 const body = buildImageRequest(
@@ -50,6 +56,8 @@ const body = buildImageRequest(
     size: '1024x1024',
     negative: 'blur',
     promptExtend: false,
+    promptExtendMode: 'direct',
+    enableThinking: false,
     seed: 7,
     watermark: false,
   },
@@ -59,6 +67,8 @@ assert.equal(body.model, 'qwen-image-3.0-pro')
 assert.equal(body.n, 3)
 assert.equal(body.negative_prompt, 'blur')
 assert.equal(body.prompt_extend, false)
+assert.equal(body.prompt_extend_mode, 'direct')
+assert.equal(body.enable_thinking, false)
 assert.equal(body.seed, 7)
 assert.equal(body.watermark, false)
 assert.equal(body.response_format, 'b64_json')
@@ -66,11 +76,30 @@ assert.throws(() => buildImageRequest({ prompt: '' }), /prompt/)
 assert.throws(() => buildImageRequest({ prompt: 'x', n: 7 }), /n must be/)
 assert.throws(() => buildImageRequest({ prompt: 'x', seed: 2147483648 }), /seed/)
 assert.throws(() => buildImageRequest({ prompt: 'x', model: 'bad' }), /model must be/)
+assert.throws(() => buildImageRequest({ prompt: 'x', promptExtendMode: 'fast' }), /promptExtendMode/)
+assert.throws(() => buildImageRequest({ prompt: 'x', enableThinking: 'yes' }), /enableThinking/)
+assert.throws(
+  () => buildImageRequest({ prompt: 'x', promptExtendMode: 'direct' }, {}, { allowPromptControls: false }),
+  /only supported for text-to-image/,
+)
+
+const editBody = buildEditRequest({ prompt: 'make it blue', images: ['a.png'] })
+assert.equal(editBody.image, 'a.png')
+const multiEditBody = buildEditRequest({ prompt: 'make it blue', images: ['a.png', 'https://example.test/b.png'] })
+assert.deepEqual(multiEditBody.image, ['a.png', 'https://example.test/b.png'])
+assert.throws(() => buildEditRequest({ prompt: 'x', images: [] }), /1 to 3/)
+assert.throws(() => buildEditRequest({ prompt: 'x', images: ['a', 'b', 'c', 'd'] }), /1 to 3/)
+assert.throws(() => buildEditRequest({ prompt: 'x', images: [42] }), /non-empty path or URL/)
+assert.throws(() => buildEditRequest({ prompt: 'x', images: ['a.png'], promptExtendMode: 'direct' }), /only supported for text-to-image/)
 
 assert.equal(sniffMediaType(PNG), 'image/png')
 assert.equal(sniffMediaType(Buffer.from([0xff, 0xd8, 0xff, 0x00])), 'image/jpeg')
 assert.equal(sniffMediaType(Buffer.from('RIFF0000WEBP')), 'image/webp')
 assert.equal(sniffMediaType(Buffer.from('GIF89a')), 'image/gif')
+assert.equal(sniffReferenceImageType(PNG), 'image/png')
+assert.equal(sniffReferenceImageType(Buffer.from('BM')), 'image/bmp')
+assert.equal(sniffReferenceImageType(Buffer.from([0x49, 0x49, 0x2a, 0x00])), 'image/tiff')
+assert.equal(sniffReferenceImageType(Buffer.from('not-an-image')), '')
 
 const registered = []
 const disposers = []
@@ -93,9 +122,9 @@ const stubContext = {
 apply(stubContext, {})
 assert.deepEqual(
   registered.map(tool => tool.name).sort(),
-  ['imaging_generate', 'imaging_models', 'imaging_status'],
+  ['imaging_edit', 'imaging_generate', 'imaging_history', 'imaging_models', 'imaging_status'],
 )
-assert.equal(disposers.length, 3)
+assert.equal(disposers.length, 5)
 assert.ok(disposers.every(disposer => typeof disposer === 'function'))
 
 const oldKey = process.env.QWENCLOUD_API_KEY
@@ -125,8 +154,14 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const baseURL = `http://127.0.0.1:${server.address().port}/compatible-mode`
 const directory = mkdtempSync(join(tmpdir(), 'dsh-imaging-plugin-test-'))
+const oldHome = process.env.DSH_HOME
+process.env.DSH_HOME = directory
+let outsideDirectory
 
 try {
+  const inputPath = join(directory, 'source.png')
+  writeFileSync(inputPath, PNG)
+  const realInputPath = realpathSync(inputPath)
   const credentialRefs = []
   const savedAttachments = []
   const ctx = {
@@ -156,6 +191,9 @@ try {
           },
         }
       }
+      if (service === 'workingDirectory') {
+        return { get: () => directory }
+      }
       return undefined
     },
   }
@@ -167,12 +205,25 @@ try {
     outputDir: directory,
   })
   const generate = tools.find(tool => tool.name === 'imaging_generate')
+  const edit = tools.find(tool => tool.name === 'imaging_edit')
+  const history = tools.find(tool => tool.name === 'imaging_history')
   const status = tools.find(tool => tool.name === 'imaging_status')
   const models = tools.find(tool => tool.name === 'imaging_models')
 
+  const initialHistory = await history.execute({ limit: 5 }, { signal: new AbortController().signal })
+  assert.equal(initialHistory.total, 0)
+  assert.deepEqual(initialHistory.entries, [])
+
   const value = await generate.execute(
-    { prompt: 'a test image', n: 1, size: '1024x1024', name: 'Test / image' },
-    { signal: new AbortController().signal },
+    {
+      prompt: 'a test image',
+      n: 1,
+      size: '1024x1024',
+      name: 'Test / image',
+      promptExtendMode: 'direct',
+      enableThinking: false,
+    },
+    { signal: new AbortController().signal, agent: { session: { cwd: directory } } },
   )
   assert.equal(requests.length, 1)
   assert.equal(requests[0].method, 'POST')
@@ -181,9 +232,13 @@ try {
   assert.equal(requests[0].payload.prompt, 'a test image')
   assert.equal(requests[0].payload.n, 1)
   assert.equal(requests[0].payload.response_format, 'b64_json')
+  assert.equal(requests[0].payload.prompt_extend_mode, 'direct')
+  assert.equal(requests[0].payload.enable_thinking, false)
   assert.equal(savedAttachments.length, 1)
   assert.deepEqual(Buffer.from(savedAttachments[0].data), PNG)
 
+  assert.equal(value.kind, 'generate')
+  assert.ok(value.historyId)
   assert.equal(value.images.length, 1)
   assert.equal(existsSync(value.images[0].path), true)
   assert.deepEqual(readFileSync(value.images[0].path), PNG)
@@ -191,6 +246,17 @@ try {
   assert.ok(value.images[0].path.startsWith(directory))
   assert.equal(value.images[0].attachment.attachmentId, `sha256:${value.images[0].fileName}`)
   assert.ok(!JSON.stringify(value).includes(SECRET))
+
+  const manifestPath = join(directory, 'imaging', 'manifest.jsonl')
+  assert.equal(existsSync(manifestPath), true)
+  const firstRecord = JSON.parse(readFileSync(manifestPath, 'utf8').trim().split('\n')[0])
+  assert.equal(firstRecord.kind, 'generate')
+  assert.equal(firstRecord.prompt, 'a test image')
+  assert.equal(firstRecord.parameters.promptExtendMode, 'direct')
+  assert.equal(firstRecord.parameters.enableThinking, false)
+  assert.equal(firstRecord.images[0].path, value.images[0].path)
+  assert.ok(!JSON.stringify(firstRecord).includes(SECRET))
+  assert.ok(!JSON.stringify(firstRecord).includes('data:image'))
 
   const blocks = generate.output.render({}, value)
   assert.equal(blocks[0].type, 'text')
@@ -204,12 +270,17 @@ try {
   assert.equal(state.region, 'custom')
   assert.equal(state.inlinePreview, true)
   assert.equal(state.apiKeyEnv, 'QWENCLOUD_API_KEY')
-  assert.deepEqual(credentialRefs, ['QWENCLOUD_API_KEY', 'QWENCLOUD_API_KEY'])
+  assert.equal(state.rateLimitRetries, 2)
+  assert.equal(state.maxReferenceImages, 3)
+  assert.equal(state.historyFile, manifestPath)
+  assert.ok(credentialRefs.length >= 2)
+  assert.ok(credentialRefs.every(ref => ref === 'QWENCLOUD_API_KEY'))
   assert.ok(!JSON.stringify(state).includes(SECRET))
 
   const modelList = await models.execute({}, { signal: new AbortController().signal })
   assert.deepEqual(modelList.models.map(model => model.id), ['qwen-image-3.0', 'qwen-image-3.0-pro'])
   assert.equal(modelList.defaultModel, 'qwen-image-3.0')
+  assert.equal(modelList.maxReferenceImages, 3)
 
   const blockedOutput = join(directory, 'not-a-directory')
   writeFileSync(blockedOutput, 'blocked')
@@ -252,6 +323,92 @@ try {
   assert.match(localOnly.message, /Some images have no inline preview/)
   assert.equal(localCopyGenerate.output.render({}, localOnly).filter(block => block.type === 'image').length, 0)
 
+  const referenceConfig = normalizeConfig({ outputDir: directory })
+  const editExec = { signal: new AbortController().signal, agent: { session: { cwd: directory } } }
+  const resolved = await resolveReferenceImages(
+    ctx,
+    referenceConfig,
+    editExec,
+    ['source.png', 'https://example.test/ref.png'],
+  )
+  assert.equal(resolved.values[0], `data:image/png;base64,${PNG.toString('base64')}`)
+  assert.equal(resolved.values[1], 'https://example.test/ref.png')
+  assert.deepEqual(resolved.sources, [realInputPath, 'https://example.test/ref.png'])
+
+  outsideDirectory = mkdtempSync(join(tmpdir(), 'dsh-imaging-outside-'))
+  const outsideImage = join(outsideDirectory, 'outside.png')
+  writeFileSync(outsideImage, PNG)
+  await assert.rejects(
+    resolveReferenceImages(ctx, referenceConfig, editExec, [outsideImage]),
+    /outside the allowed image directories/,
+  )
+  const oversizedImage = join(directory, 'oversized.png')
+  writeFileSync(oversizedImage, Buffer.alloc(10 * 1024 * 1024 + 1))
+  await assert.rejects(
+    resolveReferenceImages(ctx, referenceConfig, editExec, [oversizedImage]),
+    /exceeds the 10 MiB limit/,
+  )
+  await assert.rejects(
+    resolveReferenceImages(ctx, referenceConfig, editExec, ['data:image/png;base64,AAAA']),
+    /Unsupported reference image URL scheme/,
+  )
+
+  const editValue = await edit.execute(
+    {
+      prompt: 'turn it into a blue scene',
+      images: ['source.png', 'https://example.test/ref.png'],
+      size: '1024x1024',
+      n: 1,
+      name: 'edit result',
+      seed: 11,
+    },
+    editExec,
+  )
+  assert.equal(requests.length, 4)
+  assert.equal(requests[3].url, '/compatible-mode/v1/images/generations')
+  assert.deepEqual(requests[3].payload.image, [
+    `data:image/png;base64,${PNG.toString('base64')}`,
+    'https://example.test/ref.png',
+  ])
+  assert.equal(requests[3].payload.prompt, 'turn it into a blue scene')
+  assert.equal(requests[3].payload.seed, 11)
+  assert.equal(requests[3].payload.prompt_extend_mode, undefined)
+  assert.equal(editValue.kind, 'edit')
+  assert.deepEqual(editValue.sourceImages, [realInputPath, 'https://example.test/ref.png'])
+  assert.ok(editValue.historyId)
+  assert.equal(editValue.images.length, 1)
+  assert.ok(editValue.images[0].path)
+  assert.equal(editValue.images[0].attachment.attachmentId, `sha256:${editValue.images[0].fileName}`)
+
+  const singleEdit = await edit.execute(
+    { prompt: 'single reference edit', images: ['source.png'], name: 'single' },
+    editExec,
+  )
+  assert.equal(requests.length, 5)
+  assert.equal(requests[4].payload.image, `data:image/png;base64,${PNG.toString('base64')}`)
+  assert.equal(singleEdit.kind, 'edit')
+  assert.deepEqual(singleEdit.sourceImages, [realInputPath])
+
+  const recent = await history.execute({ limit: 2 }, { signal: new AbortController().signal })
+  assert.equal(recent.total, 5)
+  assert.equal(recent.returned, 2)
+  assert.equal(recent.skippedLines, 0)
+  assert.equal(recent.entries[0].kind, 'edit')
+  assert.equal(recent.entries[0].prompt, 'single reference edit')
+  assert.equal(recent.entries[0].sourceImages[0], realInputPath)
+  assert.equal(recent.entries[1].kind, 'edit')
+  assert.equal(recent.entries[1].parameters.seed, 11)
+  assert.equal(recent.entries[1].images[0].exists, true)
+  assert.ok(!JSON.stringify(recent).includes('data:image'))
+  assert.ok(!JSON.stringify(recent).includes(SECRET))
+
+  writeFileSync(manifestPath, `${readFileSync(manifestPath, 'utf8')}{broken json}\n`)
+  const withBrokenLine = await readHistory(3)
+  assert.equal(withBrokenLine.total, 5)
+  assert.equal(withBrokenLine.skippedLines, 1)
+  assert.equal(withBrokenLine.returned, 3)
+
+  const beforeMissing = requests.length
   const noKeyTools = createTools(
     { effect(run) { return run() }, tools: { register() { return () => {} } }, get: () => undefined },
     { baseURL, apiKeyEnv: 'EXPECTED_MISSING_KEY' },
@@ -267,7 +424,7 @@ try {
   } finally {
     if (previous !== undefined) process.env.EXPECTED_MISSING_KEY = previous
   }
-  assert.equal(requests.length, 3)
+  assert.equal(requests.length, beforeMissing)
 
   await assert.rejects(
     decodeImages({ error: { message: 'bad prompt', code: 'InvalidParameter' } }),
@@ -276,10 +433,21 @@ try {
   await assert.rejects(decodeImages({ data: [] }), /no image data/)
 } finally {
   await new Promise(resolve => server.close(resolve))
+  if (outsideDirectory) rmSync(outsideDirectory, { recursive: true, force: true })
+  if (oldHome === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = oldHome
   rmSync(directory, { recursive: true, force: true })
 }
 
-const errorServer = createServer((_request, response) => {
+const errorServer = createServer(async (request, response) => {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  if (payload.prompt === 'unauthorized') {
+    response.writeHead(401, { 'content-type': 'application/json', 'x-request-id': 'req_401' })
+    response.end(JSON.stringify({ error: { message: 'invalid api key', code: 'InvalidApiKey' } }))
+    return
+  }
   response.writeHead(400, { 'content-type': 'application/json', 'x-request-id': 'req_bad' })
   response.end(JSON.stringify({
     error: { message: 'bad prompt for test', code: 'InvalidParameter', type: 'invalid_request_error' },
@@ -310,8 +478,118 @@ try {
       return true
     },
   )
+  await assert.rejects(
+    generate.execute({ prompt: 'unauthorized' }, { signal: new AbortController().signal }),
+    error => {
+      assert.match(error.message, /HTTP 401/)
+      assert.match(error.message, /invalid api key/)
+      assert.match(error.message, /QWENCLOUD_API_KEY contains a valid QwenCloud key/)
+      assert.ok(!error.message.includes(SECRET))
+      return true
+    },
+  )
 } finally {
   await new Promise(resolve => errorServer.close(resolve))
+}
+
+const retryDirectory = mkdtempSync(join(tmpdir(), 'dsh-imaging-plugin-retry-'))
+const retryHome = mkdtempSync(join(tmpdir(), 'dsh-imaging-plugin-retry-home-'))
+const oldHomeForRetry = process.env.DSH_HOME
+process.env.DSH_HOME = retryHome
+let rateLimitCalls = 0
+let serverErrorCalls = 0
+let alwaysLimitedCalls = 0
+const retryServer = createServer(async (request, response) => {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  if (payload.prompt === 'retry me') {
+    rateLimitCalls += 1
+    if (rateLimitCalls === 1) {
+      response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '0', 'x-request-id': 'req_rate' })
+      response.end(JSON.stringify({ error: { message: 'slow down', code: 'RateLimitExceeded' } }))
+      return
+    }
+  }
+  if (payload.prompt === 'server error') {
+    serverErrorCalls += 1
+    response.writeHead(503, { 'content-type': 'application/json', 'x-request-id': 'req_503' })
+    response.end(JSON.stringify({ error: { message: 'temporarily unavailable', code: 'ServiceUnavailable' } }))
+    return
+  }
+  if (payload.prompt === 'always limited') {
+    alwaysLimitedCalls += 1
+    response.writeHead(429, { 'content-type': 'application/json', 'retry-after': '0', 'x-request-id': 'req_409' })
+    response.end(JSON.stringify({ error: { message: 'stay slow', code: 'RateLimitExceeded' } }))
+    return
+  }
+  response.writeHead(200, { 'content-type': 'application/json' })
+  response.end(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }], usage: {} }))
+})
+await new Promise(resolve => retryServer.listen(0, '127.0.0.1', resolve))
+try {
+  const ctx = {
+    effect(run) { return run() },
+    tools: { register() { return () => {} } },
+    get(service) {
+      if (service === 'credentials') return { resolve: async () => ({ value: SECRET, source: 'test' }) }
+      if (service === 'attachments') {
+        return {
+          saveImage: async input => ({
+            attachmentId: `sha256:${input.name}`,
+            mediaType: input.mediaType,
+            bytes: input.data.byteLength,
+            width: 1,
+            height: 1,
+            name: input.name,
+          }),
+        }
+      }
+      return undefined
+    },
+  }
+  const retryBaseURL = `http://127.0.0.1:${retryServer.address().port}/compatible-mode`
+  const [generate] = createTools(ctx, {
+    baseURL: retryBaseURL,
+    outputDir: retryDirectory,
+    rateLimitRetries: 2,
+  })
+  const retried = await generate.execute({ prompt: 'retry me' }, { signal: new AbortController().signal })
+  assert.equal(rateLimitCalls, 2)
+  assert.equal(retried.images.length, 1)
+
+  await assert.rejects(
+    generate.execute({ prompt: 'server error' }, { signal: new AbortController().signal }),
+    error => {
+      assert.match(error.message, /HTTP 503/)
+      assert.match(error.message, /temporarily unavailable/)
+      assert.match(error.message, /did not retry automatically/)
+      return true
+    },
+  )
+  assert.equal(serverErrorCalls, 1)
+
+  const [limitedGenerate] = createTools(ctx, {
+    baseURL: retryBaseURL,
+    outputDir: retryDirectory,
+    rateLimitRetries: 1,
+  })
+  await assert.rejects(
+    limitedGenerate.execute({ prompt: 'always limited' }, { signal: new AbortController().signal }),
+    error => {
+      assert.match(error.message, /HTTP 429/)
+      assert.match(error.message, /rate limit still active after 1 retry/)
+      assert.match(error.message, /request ID: req_409/)
+      return true
+    },
+  )
+  assert.equal(alwaysLimitedCalls, 2)
+} finally {
+  await new Promise(resolve => retryServer.close(resolve))
+  if (oldHomeForRetry === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = oldHomeForRetry
+  rmSync(retryDirectory, { recursive: true, force: true })
+  rmSync(retryHome, { recursive: true, force: true })
 }
 
 console.log('dsh-imaging-plugin smoke: ok')
