@@ -1,0 +1,77 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+
+## [0.4.0] - 2026-12-23
+
+First npm-published release.
+
+### Added
+
+- **Provider registry** with first-class adapters for QwenCloud (`qwencloud`, the default) and OpenAI Images (`openai`).
+- **OpenAI Images provider**: JSON generation through `/images/generations`, multipart editing through `/images/edits`, custom base URLs and model ids, and the default `OPENAI_API_KEY` credential reference.
+- **Provider-aware tools**: image tools expose only the parameters supported by the active provider; QwenCloud-only controls are omitted from the OpenAI schema and rejected if passed directly.
+- **Provider selection in settings**: choose the provider from a list; the model field adapts to a QwenCloud select or an OpenAI free-form input with suggestions; changing the provider resets the base URL, model, and credential reference to that provider's defaults.
+- **Provider-aware history and gallery**: records store the provider id and display name. Cards show the provider and visibly disable rerun and edit actions when the record was created by another provider.
+- **Provider capabilities in status and model discovery**: `imaging_status` reports the provider, display name, generate/edit endpoints, capabilities, allowed reference media types, and model suggestions; `imaging_models` reports the same capabilities plus model options.
+- **Provider-specific reference validation**: QwenCloud accepts JPEG, PNG, WEBP, GIF, BMP, and TIFF references or public URLs; OpenAI Images accepts local PNG, JPEG, and WEBP files and rejects remote URLs for editing.
+- **Release infrastructure**: npm package metadata, English and Chinese npm installation instructions, `CHANGELOG.md`, `PUBLISHING.md`, a CI workflow, and the `v0.4.0` GitHub release.
+- **Documentation** in English and Chinese for provider configuration, OpenAI Images, provider-specific limits, and upgrade notes.
+
+### Changed
+
+- `imaging_status` now reports `modelSuggestions` instead of `supportedModels` and sets `region` only for QwenCloud; non-QwenCloud providers report `null`.
+- OpenAI Images uses a broad plugin-side size check and does not enforce a model-specific closed list; the tool description and README state that the provider or model may accept only a narrower set.
+- The npm tarball no longer includes the test suite; checks still run before packaging through `prepack`.
+- The default provider remains QwenCloud with `QWENCLOUD_IMAGE_API_KEY`.
+
+### Fixed
+
+- Gallery cards no longer offer actions that only fail on click when their provider differs from the active one; they show the provider and a visible explanation instead.
+- OpenAI edit validation rejects reference formats that the OpenAI Images API does not accept before uploading a request.
+- The API key placeholder and credential-reference validation no longer assume QwenCloud in the settings form.
+- The gallery header shows the provider and model instead of a `custom` region for non-QwenCloud providers.
+
+## [0.3.2] - 2026-12-23
+
+### Changed
+
+- The default QwenCloud credential reference is now `QWENCLOUD_IMAGE_API_KEY`, dedicated to this plugin, instead of the shared `QWENCLOUD_API_KEY`. Existing credentials under the old reference are left untouched; after upgrading, save a key under the dedicated reference or explicitly set `apiKeyEnv` to keep sharing.
+- Updated English and Chinese README migration guidance and settings examples.
+
+## [0.3.1] - 2026-12-23
+
+### Added
+
+- **API key management in the settings form**: a write-only API key field, **Save key**, **Clear stored key** with inline confirmation, DSH masked key preview when available, and a guard that requires saving settings after changing the credential reference.
+
+### Changed
+
+- Project documentation and interface languages are English and Chinese; the Polish catalog was removed and the documentation switched to English and Chinese.
+
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- **Sidebar gallery** displaying the latest 20 history records with image previews, prompts, metadata, copy-prompt, rerun, and edit-first-image actions.
+- **Settings form** on the plugin page for endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retries, saved through the DSH configuration editor.
+- Prebuilt client bundle with sidebar and plugin-configuration slots, plus authenticated local RPC routes for settings, gallery actions, and image previews.
+- Tests for the client bundle, slot registration, and translation completeness.
+
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **Image editing** with `imaging_edit`: 1–3 local or public reference images, instruction prompts, and editing requests to the QwenCloud Images API.
+- **Local history** with `imaging_history` and the `$DSH_HOME/imaging/manifest.jsonl` manifest.
+- **Prompt extension controls** `promptExtendMode` and `enableThinking` for generation.
+
+## [0.1.0] - 2026-12-23
+
+### Added
+
+- Initial release: `imaging_generate`, `imaging_status`, and `imaging_models`.
+- QwenCloud Qwen Image models `qwen-image-3.0` and `qwen-image-3.0-pro`.
+- Local image storage under `$DSH_HOME/imaging`, DSH attachment previews, and DSH credential resolution.
+- Generation controls for model, size, image count, negative prompt, prompt extension, seed, watermark, and filename prefix.
+- HTTP 429 retries, partial-failure handling, English/Chinese documentation, and local-server tests.

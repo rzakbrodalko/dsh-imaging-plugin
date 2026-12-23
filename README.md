@@ -49,15 +49,35 @@ For QwenCloud, the default Frankfurt endpoint is `https://eu-central-1.maas.qwen
 
 ## Installation
 
+### From npm
+
+Install the package through **Plugins → Add plugin** and use the package spec:
+
+```text
+dsh-imaging-plugin@0.4.0
+```
+
+The equivalent agent operation is `plugin_manager` with `action: "install_bundle"` and that spec as `target`. Installation is profile-wide and survives restart.
+
+### From the DSH CLI
+
+Install from npm with one command:
+
+```bash
+dsh plugin --profile web add dsh-imaging-plugin
+```
+
+The package is also available as `dsh-imaging-plugin@0.4.0` when an exact version is required. In Desktop, use **Plugins → Add plugin**; the same package is published to npm.
+
 ### From GitHub
 
-To track a specific commit or fork, install a Git spec with the full commit hash:
+To track a specific commit or fork, install a commit-pinned Git spec:
 
 ```text
 git+https://github.com/rzakbrodalko/dsh-imaging-plugin.git#<full 40-character commit>
 ```
 
-Use a full commit rather than a branch or tag so DSH can update the package later. The repository root is the package root. The package is not yet published to npm.
+Use a full commit, not a branch or tag, so DSH can update the bundle later. The repository root is the package.
 
 ### Local development
 
@@ -333,6 +353,9 @@ Structure:
 - `index.js` — Host entry: provider registry, provider-specific request adapters, five tools, validation, reference images, file and attachment storage, history manifest, gallery action service, and the protected RPC route.
 - `client.js` — prebuilt client bundle: **Imaging** gallery, provider-aware settings form, and panel icon; uses React provided by DSH.
 - `cordis.patch.yml` — default plugin row and configuration.
+- `CHANGELOG.md` — release history and the source for GitHub release notes.
+- `PUBLISHING.md` — the npm and GitHub release checklist.
+- `.github/workflows/ci.yml` — tests and syntax checks on GitHub.
 - `test/smoke.mjs` — unit and integration tests with local HTTP servers for QwenCloud and OpenAI Images.
 - `test/client.mjs` — client bundle loading, slot registration, and translation completeness tests.
 - `locale/en.json`, `locale/zh.json` — plugin UI metadata.

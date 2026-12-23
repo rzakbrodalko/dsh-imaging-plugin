@@ -49,15 +49,35 @@ QwenCloud 的默认法兰克福端点为 `https://eu-central-1.maas.qwencloudapi
 
 ## 安装
 
+### 从 npm 安装
+
+在 DSH 中打开 **插件 → 添加插件**，输入：
+
+```text
+dsh-imaging-plugin@0.4.0
+```
+
+也可以让 Agent 使用 `plugin_manager`，`action: "install_bundle"`，`target` 填写上面的包规格。安装对当前 profile 生效，重启后保留。
+
+### 从 DSH CLI 安装
+
+使用一条命令从 npm 安装：
+
+```bash
+dsh plugin --profile web add dsh-imaging-plugin
+```
+
+需要精确版本时也可以使用 `dsh-imaging-plugin@0.4.0`。在 Desktop 中使用 **插件 → 添加插件**；同一个包已发布到 npm。
+
 ### 从 GitHub 安装
 
-要跟踪特定提交或 fork，请使用带完整提交哈希的 Git 规格安装：
+要跟踪特定提交或 fork，请使用固定提交的 Git 规格安装：
 
 ```text
 git+https://github.com/rzakbrodalko/dsh-imaging-plugin.git#<完整的 40 位提交哈希>
 ```
 
-请使用完整提交，而不是分支或标签，以便 DSH 之后更新插件包。仓库根目录就是插件包根目录。目前该包尚未发布到 npm。
+请使用完整提交，而不是分支或标签，以便 DSH 之后更新插件包。仓库根目录就是插件包。
 
 ### 本地开发安装
 
@@ -333,6 +353,9 @@ npm run check
 - `index.js`：Host 入口；提供商注册表、特定提供商的请求适配器、五个工具、校验、参考图像、文件和附件保存、历史清单、画廊操作服务，以及受保护的 RPC 路由。
 - `client.js`：预构建客户端 bundle；**图像** 画廊、按提供商变化的设置表单和侧边栏图标，使用 DSH 提供的 React。
 - `cordis.patch.yml`：默认插件行和配置。
+- `CHANGELOG.md`：版本历史，也是 GitHub 发布说明的来源。
+- `PUBLISHING.md`：npm 与 GitHub 发布检查清单。
+- `.github/workflows/ci.yml`：在 GitHub 上运行测试和语法检查。
 - `test/smoke.mjs`：使用 QwenCloud 和 OpenAI Images 本地 HTTP 服务器的单元和集成测试。
 - `test/client.mjs`：客户端 bundle 加载、slot 注册和翻译完整性测试。
 - `locale/en.json`、`locale/zh.json`：UI 中的插件元数据。
