@@ -1,0 +1,58 @@
+{
+  "name": "dsh-imaging-plugin",
+  "version": "0.1.0",
+  "description": "Image generation for DeepSeek Harness through QwenCloud's OpenAI-compatible Qwen Image API.",
+  "license": "MIT",
+  "author": "Radosław Żak-Brodalko",
+  "homepage": "https://github.com/rzakbrodalko/dsh-imaging-plugin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rzakbrodalko/dsh-imaging-plugin.git"
+  },
+  "bugs": {
+    "url": "https://github.com/rzakbrodalko/dsh-imaging-plugin/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "image-generation",
+    "imaging",
+    "qwen-image",
+    "qwencloud"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.5",
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "test",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node test/smoke.mjs",
+    "check": "node --check index.js && node --check test/smoke.mjs",
+    "prepack": "npm test"
+  }
+}

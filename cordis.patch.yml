@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-imaging
+      name: 'dsh-imaging-plugin'
+      config:
+        baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
+        model: qwen-image-3.0
+        apiKeyEnv: QWENCLOUD_API_KEY
+        timeoutMs: 600000

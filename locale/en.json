@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Imaging",
+    "description": "Generate images in chat with QwenCloud Qwen Image 3.0. Adds imaging_generate, imaging_status, and imaging_models. imaging_generate creates images from text, saves them under $DSH_HOME/imaging by default, and returns inline previews when attachment storage is available. Text-to-image only. Requires a QwenCloud pay-as-you-go API key for Frankfurt; the QWENCLOUD_API_KEY credential is used by default."
+  }
+}
