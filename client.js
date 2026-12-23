@@ -75,73 +75,6 @@ window.__ModuleLoader__.load({
       'Request failed ({status}).': 'Request failed ({status}).',
     }
 
-    const PL = {
-      'Imaging': 'Obrazy',
-      'Qwen Image studio': 'Studio obrazów Qwen Image',
-      'Refresh': 'Odśwież',
-      'Loading…': 'Ładowanie…',
-      'Refresh failed: {error}': 'Nie udało się odświeżyć: {error}',
-      'Refresh failed.': 'Nie udało się odświeżyć.',
-      '{model} · {region}': '{model} · {region}',
-      'No API key found under {ref}. Configure it in DSH credentials, or change the reference in the plugin settings.': 'Brak klucza API pod referencją {ref}. Skonfiguruj go w poświadczeniach DSH albo zmień referencję w ustawieniach pluginu.',
-      'Generated': 'Wygenerowano',
-      'Edited': 'Edytowano',
-      'Copy prompt': 'Kopiuj prompt',
-      'Prompt copied.': 'Skopiowano prompt.',
-      'Could not copy prompt: {error}': 'Nie udało się skopiować promptu: {error}',
-      'Generate again': 'Wygeneruj ponownie',
-      'Run edit again': 'Powtórz edycję',
-      'Running…': 'Trwa…',
-      'Edit this image': 'Edytuj ten obraz',
-      'Cancel': 'Anuluj',
-      'Describe how to change this image…': 'Opisz, jak zmienić ten obraz…',
-      'Generate edit': 'Wygeneruj edycję',
-      'Generating edit…': 'Generowanie edycji…',
-      'Enter an editing instruction.': 'Wpisz instrukcję edycji.',
-      'Image generated again.': 'Obraz wygenerowano ponownie.',
-      'Edit ran again.': 'Edycję uruchomiono ponownie.',
-      'Edit created.': 'Utworzono edycję.',
-      'Uses {model} at {size}.': 'Używa {model} w rozmiarze {size}.',
-      'No local preview': 'Brak lokalnego podglądu',
-      'Image no longer exists on disk.': 'Plik obrazu nie istnieje już na dysku.',
-      'Reference images: {count}': 'Obrazy referencyjne: {count}',
-      'Reference image files are missing; this edit cannot be rerun.': 'Brakuje plików obrazów referencyjnych; tej edycji nie można powtórzyć.',
-      'Showing latest {shown} of {total} records.': 'Wyświetlono najnowsze {shown} z {total} wpisów.',
-      '{count} history records': 'Liczba wpisów historii: {count}',
-      'No images yet': 'Brak obrazów',
-      'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.': 'Użyj imaging_generate lub imaging_edit w rozmowie albo uruchom prompt z tej galerii. Wygenerowane i edytowane obrazy pojawią się tutaj.',
-      'Imaging settings': 'Ustawienia obrazów',
-      'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.': 'Skonfiguruj endpoint QwenCloud, model domyślny, limit czasu i ponawianie HTTP 429. Zmiany działają po zapisaniu i przeładowaniu pluginu.',
-      'Base URL': 'Adres bazowy',
-      'Default model': 'Model domyślny',
-      'Credential reference': 'Referencja poświadczenia',
-      'Output directory': 'Katalog wyników',
-      'Request timeout (ms)': 'Limit czasu żądania (ms)',
-      '429 retry limit': 'Limit ponowień HTTP 429',
-      'Base URL is required.': 'Adres bazowy jest wymagany.',
-      'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.': 'Referencja poświadczenia musi być poprawną nazwą zmiennej, na przykład QWENCLOUD_API_KEY.',
-      'Timeout must be an integer from 1000 to 3600000.': 'Limit czasu musi być liczbą całkowitą od 1000 do 3600000.',
-      '429 retry limit must be an integer from 0 to 5.': 'Limit ponowień HTTP 429 musi być liczbą całkowitą od 0 do 5.',
-      'Output directory must be an absolute path.': 'Katalog wyników musi być ścieżką bezwzględną.',
-      'Save settings': 'Zapisz ustawienia',
-      'Saving…': 'Zapisywanie…',
-      'Reload': 'Odśwież',
-      'Settings saved. The plugin was reloaded.': 'Zapisano ustawienia. Plugin został przeładowany.',
-      'Settings were sent, but reload confirmation failed. Reload the page or check the plugin configuration.': 'Ustawienia zostały wysłane, ale nie udało się potwierdzić przeładowania pluginu. Odśwież stronę lub sprawdź konfigurację pluginu.',
-      'Could not save settings: {error}': 'Nie udało się zapisać ustawień: {error}',
-      'Could not load settings: {error}': 'Nie udało się wczytać ustawień: {error}',
-      'Credential available under {ref}.': 'Poświadczenie jest dostępne pod referencją {ref}.',
-      'Credential missing under {ref}. Add it in DSH credentials before generating images.': 'Brak poświadczenia pod referencją {ref}. Dodaj je w poświadczeniach DSH przed generowaniem obrazów.',
-      'Credentials are managed by DSH and are never stored or displayed here.': 'Poświadczeniami zarządza DSH; nie są tu przechowywane ani wyświetlane.',
-      'History file: {path}': 'Plik historii: {path}',
-      'Configuration cannot be saved in this profile because the configuration editor is unavailable.': 'Nie można zapisać konfiguracji w tym profilu, ponieważ edytor konfiguracji jest niedostępny.',
-      'Configure Qwen Image model, endpoint, timeout, and retry policy.': 'Skonfiguruj model Qwen Image, endpoint, limit czasu i ponawianie żądań.',
-      'Open full image': 'Otwórz pełny obraz',
-      'Preview of {prompt}': 'Podgląd: {prompt}',
-      'Request failed.': 'Żądanie nie powiodło się.',
-      'Request failed ({status}).': 'Żądanie nie powiodło się ({status}).',
-    }
-
     const ZH = {
       'Imaging': '图像',
       'Qwen Image studio': 'Qwen Image 工作室',
@@ -751,23 +684,7 @@ window.__ModuleLoader__.load({
       inject: ['locale', 'slots'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, 'en', EN), 'dsh-imaging: English dictionary')
-        ctx.effect(() => ctx.locale.register(NS, 'pl', PL), 'dsh-imaging: Polish dictionary')
         ctx.effect(() => ctx.locale.register(NS, 'zh', ZH), 'dsh-imaging: Chinese dictionary')
-        if (typeof ctx.locale.addLanguage === 'function') {
-          ctx.effect(() => {
-            try {
-              const snapshot = typeof ctx.locale.getSnapshot === 'function'
-                ? ctx.locale.getSnapshot()
-                : ctx.locale.getLocale?.()
-              if (snapshot && Array.isArray(snapshot.locales) && snapshot.locales.some(locale => locale && locale.id === 'pl')) {
-                return () => {}
-              }
-              return ctx.locale.addLanguage({ id: 'pl', label: 'Polski', fallback: 'en' })
-            } catch {
-              return () => {}
-            }
-          }, 'dsh-imaging: Polish language')
-        }
         const t = ctx.locale.bind(NS)
         const call = async (endpoint, payload) => {
           let response

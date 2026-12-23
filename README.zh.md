@@ -1,6 +1,6 @@
 # dsh-imaging-plugin
 
-[Polski](README.md) | 中文
+[English](README.md) | 中文
 
 **通过 QwenCloud Qwen Image 3.0 在 DeepSeek Harness（DSH）中生成和编辑图像。**
 
@@ -22,7 +22,7 @@
 - **DSH 凭据**：每次调用时从 DSH 凭据库读取 `QWENCLOUD_API_KEY`；也可在配置中更改引用名称。密钥绝不会出现在工具结果、历史或配置中。
 - **容错**：对 HTTP 429 进行有限次数的重试。5xx 和超时不会自动重试，以避免重复计费。如果文件或附件之一保存失败，另一份可用结果仍会保留。
 - **无 npm 运行时依赖**：Host 仅使用 Node.js 内置模块，客户端使用 DSH 提供的 React；无需构建步骤。
-- **三种界面语言**：英语、波兰语和中文。如果 DSH 语言目录中还没有波兰语，插件会以英语作为回退注册 `pl` 语言。
+- **两种界面语言**：英语和中文。
 
 默认端点为 `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations`（法兰克福）。Qwen Image 3.0 可在部署范围为 **Global** 的 QwenCloud 工作区中使用，不提供仅限欧盟（EU）范围的服务。
 
@@ -281,7 +281,7 @@ npm run check
 - `cordis.patch.yml`：默认插件行和配置。
 - `test/smoke.mjs`：基于本地 HTTP 服务器的单元和集成测试。
 - `test/client.mjs`：客户端 bundle 加载、slot 注册和翻译完整性测试。
-- `locale/en.json`、`locale/pl.json`、`locale/zh.json`：UI 中的插件元数据。
+- `locale/en.json`、`locale/zh.json`：UI 中的插件元数据。
 - `icon.svg`：插件图标。
 
 ## 许可证

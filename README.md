@@ -1,64 +1,64 @@
 # dsh-imaging-plugin
 
-Polski | [中文](README.zh.md)
+English | [中文](README.zh.md)
 
-**Generowanie i edycja obrazów w DeepSeek Harness (DSH) przez QwenCloud Qwen Image 3.0.**
+**Image generation and editing in DeepSeek Harness (DSH) through QwenCloud Qwen Image 3.0.**
 
-Twórz obrazy z opisu tekstowego oraz edytuj istniejące zdjęcia lub ilustracje bezpośrednio w rozmowie. Model wywołuje `imaging_generate` albo `imaging_edit`; wyniki są zapisywane lokalnie, trafiają do lokalnej historii i są wyświetlane w czacie jako obrazy. Możesz też przeglądać je, ponownie uruchamiać i edytować w galerii **Obrazy** w panelu bocznym.
+Create images from text prompts and edit existing photos or illustrations directly in chat. The model calls `imaging_generate` or `imaging_edit`; results are saved locally, recorded in local history, and displayed in chat as images. You can also browse, rerun, and edit them from the **Imaging** gallery in the sidebar.
 
-Niezależny plugin społecznościowy. Nie jest oficjalnym projektem DeepSeek ani QwenCloud.
+A community plugin for DSH. It is not an official DeepSeek or QwenCloud project.
 
-## Co robi
+## What it does
 
-- **Generowanie z rozmowy** — `imaging_generate` tworzy obraz z opisu tekstowego, gdy poprosisz o ilustrację, rysunek albo grafikę.
-- **Edycja obrazów** — `imaging_edit` zmienia istniejący obraz zgodnie z instrukcją. Przyjmuje od 1 do 3 obrazów wejściowych: lokalne pliki lub publiczne adresy URL.
-- **Pięć narzędzi** — `imaging_generate`, `imaging_edit`, `imaging_history`, `imaging_status` i `imaging_models`. Historia, status i lista modeli nie generują obrazów i nie zużywają kredytów QwenCloud.
-- **Dwa modele** — `qwen-image-3.0` (domyślny, standardowy) i `qwen-image-3.0-pro` (wyższa jakość i wyższy koszt).
-- **Lokalny zapis i podgląd** — oryginalne bajty trafiają do `$DSH_HOME/imaging`, a znormalizowana kopia wraca jako załącznik obrazu DSH i jest widoczna w rozmowie.
-- **Historia** — udane generowania i edycje są dopisywane do `$DSH_HOME/imaging/manifest.jsonl`; `imaging_history` zwraca najnowsze wpisy bez wywoływania API.
-- **Galeria w panelu bocznym** — pozycja **Obrazy** otwiera najnowsze 20 wpisów historii z podglądem, promptem i metadanymi. Z karty można skopiować prompt, uruchomić operację ponownie albo zlecić edycję pierwszego obrazu z wpisu.
-- **Ustawienia w Plugins** — na stronie pakietu `dsh-imaging-plugin` dostępny jest formularz zmiany endpointu, modelu domyślnego, referencji poświadczenia, katalogu wyników, limitu czasu i liczby ponowień HTTP 429. Zapis korzysta z edytora konfiguracji DSH i przeładowuje plugin.
-- **Sterowanie jakością** — `imaging_generate` obsługuje `promptExtendMode` (`direct`/`agent`) oraz `enableThinking`; oba narzędzia przyjmują rozmiar, liczbę obrazów, prompt negatywny, ziarno i znak wodny.
-- **Poświadczenia DSH** — klucz jest pobierany przy każdym wywołaniu z magazynu poświadczeń jako `QWENCLOUD_API_KEY`; nazwę referencji można zmienić w konfiguracji. Klucz nigdy nie jest zwracany w wyniku narzędzia ani zapisywany w historii albo konfiguracji.
-- **Odporność na błędy** — limit HTTP 429 jest ponawiany z ograniczoną liczbą prób. Błędy 5xx i limity czasu nie są ponawiane automatycznie, żeby nie ryzykować podwójnego rozliczenia. Błąd zapisu pliku lub załącznika nie odbiera dostępu do drugiej kopii wyniku.
-- **Bez zależności npm** — Host korzysta wyłącznie z wbudowanych modułów Node.js, a klient z React dostarczanego przez DSH; nie ma etapu budowania.
-- **Trzy języki interfejsu** — angielski, polski i chiński. Jeśli katalog DSH nie zawiera jeszcze polskiego, plugin rejestruje język `pl` z fallbackiem do angielskiego.
+- **Chat generation** — `imaging_generate` creates an image from a text prompt when you ask for an illustration, drawing, or graphic.
+- **Image editing** — `imaging_edit` changes an existing image according to an instruction. It accepts 1–3 input images: local files or public URLs.
+- **Five tools** — `imaging_generate`, `imaging_edit`, `imaging_history`, `imaging_status`, and `imaging_models`. History, status, and the model list do not create images or consume QwenCloud credits.
+- **Two models** — `qwen-image-3.0` (the default standard model) and `qwen-image-3.0-pro` (higher quality at a higher cost).
+- **Local storage and preview** — original bytes are saved under `$DSH_HOME/imaging`, while a normalized copy returns as a DSH image attachment and is visible in chat.
+- **History** — successful generations and edits are appended to `$DSH_HOME/imaging/manifest.jsonl`; `imaging_history` returns the newest records without calling the API.
+- **Sidebar gallery** — the **Imaging** entry opens the latest 20 history records with a preview, prompt, and metadata. A card can copy the prompt, run the operation again, or edit the first image of the record.
+- **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit. Saving uses the DSH configuration editor and reloads the plugin.
+- **Quality controls** — `imaging_generate` supports `promptExtendMode` (`direct`/`agent`) and `enableThinking`; both image tools accept size, image count, negative prompt, seed, and watermark.
+- **DSH credentials** — the key is resolved for each call from the DSH credential store as `QWENCLOUD_API_KEY`; the reference name can be changed in configuration. The key is never returned in tool output or stored in history or configuration.
+- **Failure resilience** — HTTP 429 is retried a limited number of times. HTTP 5xx errors and timeouts are not retried automatically, avoiding the risk of double billing. A failed local file or attachment write does not remove access to the other copy of the result.
+- **No npm dependencies** — the Host uses only Node.js built-ins and the client uses the React provided by DSH; there is no build step.
+- **Two UI languages** — English and Chinese.
 
-Domyślny endpoint to `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations` (Frankfurt). Model Qwen Image 3.0 jest dostępny w przestrzeni roboczej QwenCloud z zakresem wdrożenia **Global**; nie jest oferowany w zakresie wyłącznie unijnym (EU).
+The default endpoint is `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations` (Frankfurt). Qwen Image 3.0 is available in a QwenCloud workspace with the **Global** deployment scope; it is not offered in the EU-only scope.
 
-## Wymagania
+## Requirements
 
-- DeepSeek Harness `^0.3.0-rc.5` (przygotowano i sprawdzono w wersji `0.3.0-rc.5`).
-- Node.js 20 lub nowszy.
-- Płatny klucz API QwenCloud utworzony w regionie Frankfurt (`eu-central-1`).
-- Przestrzeń robocza QwenCloud w regionie Frankfurt z zakresem wdrożenia **Global**.
-- Dla domyślnej konfiguracji: poświadczenie zapisane w DSH pod referencją `QWENCLOUD_API_KEY`.
+- DeepSeek Harness `^0.3.0-rc.5` (prepared and verified on `0.3.0-rc.5`).
+- Node.js 20 or newer.
+- A paid QwenCloud API key created in the Frankfurt region (`eu-central-1`).
+- A QwenCloud workspace in the Frankfurt region with the **Global** deployment scope.
+- For the default configuration: a DSH credential stored under `QWENCLOUD_API_KEY`.
 
-## Instalacja
+## Installation
 
-### Z GitHuba
+### From GitHub
 
-Aby śledzić konkretny commit lub fork, zainstaluj specyfikację Git z pełnym hashem commita:
+To track a specific commit or fork, install a Git spec with the full commit hash:
 
 ```text
-git+https://github.com/rzakbrodalko/dsh-imaging-plugin.git#<pełny 40-znakowy commit>
+git+https://github.com/rzakbrodalko/dsh-imaging-plugin.git#<full 40-character commit>
 ```
 
-Użyj pełnego commita, a nie gałęzi ani tagu, aby DSH mógł aktualizować pakiet w przyszłości. Katalog repozytorium jest katalogiem pakietu. Na razie pakiet nie jest opublikowany w npm.
+Use a full commit rather than a branch or tag so DSH can update the package later. The repository root is the package root. The package is not yet published to npm.
 
-### Lokalnie podczas rozwoju
+### Local development
 
-Zainstaluj checkout jako lokalny bundle przez **Plugins → Add plugin** albo użyj `plugin_manager` z bezwzględną ścieżką katalogu jako `target`:
+Install the checkout as a local bundle through **Plugins → Add plugin**, or use `plugin_manager` with the absolute directory path as `target`:
 
 ```text
 plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh-imaging-plugin")
 ```
 
-Instalacja linkowana czyta pliki na miejscu i działa w całym profilu DSH, także po ponownym uruchomieniu. Po zmianie kodu hosta przeładuj wiersz pluginu albo uruchom ponownie DSH.
+A linked install reads the files in place and works across the whole DSH profile, including after a restart. After changing Host code, reload the plugin row or restart DSH.
 
-## Konfiguracja
+## Configuration
 
-Pakiet ustawia domyślnie:
+The package defaults to:
 
 ```yaml
 - insert:
@@ -72,20 +72,20 @@ Pakiet ustawia domyślnie:
         rateLimitRetries: 2
 ```
 
-| Pole | Domyślnie | Znaczenie |
+| Field | Default | Meaning |
 |---|---|---|
-| `baseURL` | endpoint Frankfurt powyżej | Adres bazowy API zgodnego z OpenAI. Można podać z `/v1` lub bez; pełny adres `/v1/images/generations` też jest akceptowany. |
-| `model` | `qwen-image-3.0` | Model domyślny: `qwen-image-3.0` albo `qwen-image-3.0-pro`. |
-| `apiKeyEnv` | `QWENCLOUD_API_KEY` | Nazwa referencji poświadczenia w DSH. |
-| `outputDir` | `$DSH_HOME/imaging` | Katalog zapisu oryginalnych obrazów. |
-| `timeoutMs` | `600000` | Limit jednego żądania w ms, od 1000 do 3600000. |
-| `rateLimitRetries` | `2` | Liczba ponowień wyłącznie po HTTP 429, od 0 do 5. |
+| `baseURL` | Frankfurt endpoint above | OpenAI-compatible API base URL. It may include `/v1` or omit it; the full `/v1/images/generations` URL is also accepted. |
+| `model` | `qwen-image-3.0` | Default model: `qwen-image-3.0` or `qwen-image-3.0-pro`. |
+| `apiKeyEnv` | `QWENCLOUD_API_KEY` | DSH credential reference name. |
+| `outputDir` | `$DSH_HOME/imaging` | Directory for original images. |
+| `timeoutMs` | `600000` | Per-request timeout in ms, from 1000 to 3600000. |
+| `rateLimitRetries` | `2` | Number of retries for HTTP 429 only, from 0 to 5. |
 
-Konfiguracja nie zawiera pola na dosłowny klucz API. Zmiana klucza w magazynie poświadczeń działa od następnego wywołania narzędzia, bez restartu. Jeśli provider QwenCloud używa innej nazwy referencji, ustaw ją w `apiKeyEnv`.
+The configuration has no field for a literal API key. Changing the key in the credential store takes effect on the next tool call without a restart. If the QwenCloud provider uses a different credential reference, set it in `apiKeyEnv`.
 
-W wersji 0.3.0 otwórz **Plugins**, wybierz pakiet `dsh-imaging-plugin` i użyj formularza ustawień. Zmienia on endpoint, model domyślny, referencję poświadczenia, katalog wyników, limit czasu i limit ponowień HTTP 429. Zapis przechodzi przez edytor konfiguracji DSH i przeładowuje plugin. Klucza API nie wpisuje się w tym formularzu — pozostaje on w magazynie poświadczeń DSH, a formularz pokazuje wyłącznie, czy wskazana referencja jest dostępna.
+In version 0.3.0, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit. Saving goes through the DSH configuration editor and reloads the plugin. The form does not accept a key — the key stays in the DSH credential store, and the form only reports whether the referenced credential is available.
 
-Endpoint, model i pozostałe pola możesz też zmienić ręcznie, dodając w `$DSH_HOME/profiles/<profil>/cordis.patch.yml` wpis nadpisujący `id: dsh-imaging` z pełną konfiguracją — nadpisanie zastępuje całą konfigurację wiersza. Na przykład:
+You can also change the endpoint, model, or other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
 ```yaml
 - id: dsh-imaging
@@ -98,196 +98,196 @@ Endpoint, model i pozostałe pola możesz też zmienić ręcznie, dodając w `$D
     rateLimitRetries: 2
 ```
 
-Nie wpisuj klucza API do pliku konfiguracji. Zmiana katalogu `outputDir` nie przenosi starszych plików ani wpisów historii.
+Never put an API key in the configuration file. Changing `outputDir` does not move older files or history records.
 
-## Użycie
+## Usage
 
-### Generowanie
+### Generation
 
-Poproś zwyczajnie w rozmowie:
+Ask in ordinary language in the chat:
 
 ```text
-Wygeneruj obraz: mała piekarnia we Frankfurcie o wschodzie słońca, ciepłe światło w oknach, fotografia filmowa.
+Generate an image: a small bakery in Frankfurt at sunrise, warm window light, film photography.
 ```
 
-Model wywoła:
+The model calls:
 
 ```text
 imaging_generate({
-  prompt: "mała piekarnia we Frankfurcie o wschodzie słońca, ciepłe światło w oknach, fotografia filmowa",
+  prompt: "a small bakery in Frankfurt at sunrise, warm window light, film photography",
   model: "qwen-image-3.0-pro",
   size: "1024x1024",
   n: 1,
-  negative: "rozmycie, znak wodny",
+  negative: "blur, watermark",
   promptExtend: true,
   promptExtendMode: "direct",
   enableThinking: true,
   seed: 7,
   watermark: false,
-  name: "piekarnia"
+  name: "bakery"
 })
 ```
 
-`imaging_generate` przyjmuje:
+`imaging_generate` accepts:
 
-- `prompt` — wymagany, niepusty opis obrazu;
-- `model` — `qwen-image-3.0` lub `qwen-image-3.0-pro`;
-- `size` — `WIDTHxHEIGHT` (separator `x` lub `*`) albo `auto`; domyślnie `1024x1024`, łączny obszar od 262 144 do 4 194 304 pikseli i proporcje od 1:8 do 8:1;
-- `n` — liczba obrazów od 1 do 6, domyślnie 1;
-- `negative` — opcjonalny prompt negatywny;
-- `promptExtend` — czy usługa może przepisać prompt; domyślnie decyduje usługa;
-- `promptExtendMode` — `direct` bezpośrednio przepisuje prompt, a `agent` używa agentowego wzbogacania promptu i dotyczy tylko generowania z tekstu;
-- `enableThinking` — czy usługa może użyć trybu myślenia; działa tylko przy `promptExtend: true`;
-- `seed` — opcjonalne ziarno od 0 do 2147483647;
-- `watermark` — czy dodać znak wodny; domyślnie decyduje usługa;
-- `name` — opcjonalny przedrostek nazwy pliku, sanitizowany.
+- `prompt` — required, non-empty image description;
+- `model` — `qwen-image-3.0` or `qwen-image-3.0-pro`;
+- `size` — `WIDTHxHEIGHT` with `x` or `*` as the separator, or `auto`; default `1024x1024`, total area from 262,144 to 4,194,304 pixels, aspect ratio from 1:8 to 8:1;
+- `n` — number of images from 1 to 6, default 1;
+- `negative` — optional negative prompt;
+- `promptExtend` — whether the service may rewrite the prompt; the service default applies when omitted;
+- `promptExtendMode` — `direct` directly rewrites the prompt; `agent` uses agentic prompt enhancement and applies to text-to-image generation only;
+- `enableThinking` — whether the service may use thinking mode; effective only with `promptExtend: true`;
+- `seed` — optional seed from 0 to 2147483647;
+- `watermark` — whether to add a watermark; the service default applies when omitted;
+- `name` — optional filename prefix, sanitized.
 
-### Edycja obrazu
+### Image editing
 
-Wskaż obraz i opisz zmianę, np.:
+Point to an image and describe the change, for example:
 
 ```text
-Edytuj obraz obrazy/piekarnia.png: zmień dzień na noc, dodaj ciepłe światło w oknach, zachowaj kompozycję.
+Edit images/bakery.png: change day to night, add warm light in the windows, and keep the composition.
 ```
 
-Model wywoła:
+The model calls:
 
 ```text
 imaging_edit({
-  prompt: "zmień dzień na noc, dodaj ciepłe światło w oknach, zachowaj kompozycję",
-  images: ["C:\\obrazy\\piekarnia.png"],
+  prompt: "change day to night, add warm light in the windows, and keep the composition",
+  images: ["C:\\images\\bakery.png"],
   model: "qwen-image-3.0",
   size: "1024x1024",
   n: 1,
   seed: 42,
-  name: "nocna-piekarnia"
+  name: "night-bakery"
 })
 ```
 
-`imaging_edit` przyjmuje te same parametry co `imaging_generate`, z wyjątkiem `promptExtendMode` i `enableThinking`, oraz dodatkowo:
+`imaging_edit` accepts the same parameters as `imaging_generate`, except `promptExtendMode` and `enableThinking`, plus:
 
-- `images` — tablica od 1 do 3 obrazów wejściowych; każdy może być ścieżką lokalną albo publicznym adresem `http(s)://`.
+- `images` — an array of 1–3 input images; each item is a local path or a public `http(s)://` URL.
 
-Ścieżki lokalne muszą wskazywać plik w jednym z dozwolonych katalogów:
+Local paths must point to a file in one of the allowed directories:
 
-- bieżący obszar roboczy sesji;
-- skonfigurowany `outputDir`;
+- the current session working directory;
+- the configured `outputDir`;
 - `$DSH_HOME/imaging`;
 - `$DSH_HOME/attachments`.
 
-Obsługiwane są formaty JPEG, PNG, WEBP, GIF, BMP i TIFF, po maksymalnie 10 MiB na obraz. Ścieżki względne są rozwiązywane względem katalogu sesji. DSH normalizuje załączniki w rozmowie, ale plugin czyta wskazany plik źródłowy w niezmienionej postaci.
+Supported formats are JPEG, PNG, WEBP, GIF, BMP, and TIFF, up to 10 MiB per image. Relative paths resolve against the session directory. DSH normalizes chat attachments, but this plugin reads the specified source file unchanged.
 
-### Historia, status i modele
+### History, status, and models
 
 ```text
 imaging_history({ limit: 10 })
 ```
 
-Zwraca najnowsze wpisy z `$DSH_HOME/imaging/manifest.jsonl`: rodzaj operacji, prompt, model, parametry, ścieżki obrazów, źródła edycji i informację, czy plik nadal istnieje. `limit` może wynosić od 1 do 50, domyślnie 10. Wpis historii nie zawiera klucza API ani obrazów w postaci base64.
+Returns the newest records from `$DSH_HOME/imaging/manifest.jsonl`: operation kind, prompt, model, parameters, image paths, edit sources, and whether the file still exists. `limit` ranges from 1 to 50, default 10. History records contain neither the API key nor base64 image data.
 
-Sprawdzenie backendu bez generowania obrazu:
+Check the backend without generating an image:
 
 ```text
 imaging_status
 ```
 
-Wynik pokazuje endpoint, region, model, katalog zapisu, plik historii, limit czasu, liczbę ponowień po 429, limity obrazów oraz to, czy klucz jest dostępny (`keyReady`) i z jakiego rodzaju źródła pochodzi. Nie zawiera wartości klucza.
+The result shows the endpoint, region, model, output directory, history file, timeout, 429 retry count, image limits, whether the key is available (`keyReady`), and its source type. It never contains the key value.
 
-Lista modeli:
+List models:
 
 ```text
 imaging_models
 ```
 
-### Galeria w panelu bocznym
+### Sidebar gallery
 
-W lewym pasku wybierz **Obrazy**. Galeria wczytuje najnowsze 20 wpisów z manifestu i bieżący status backendu; przycisk **Odśwież** pobiera je ponownie, a powrót okna DSH odświeża widok automatycznie.
+Select **Imaging** in the left sidebar. The gallery loads the latest 20 manifest records and the current backend status; **Refresh** reloads them, and returning to the DSH window refreshes the view automatically.
 
-Każda karta pokazuje podgląd pierwszego obrazu z wpisu (z licznikiem, jeśli wyników jest więcej), typ operacji, datę, model, rozmiar i prompt. Dostępne akcje:
+Each card shows a preview of the first image of the record (with a count when there are more results), the operation kind, date, model, size, and prompt. Available actions:
 
-- **Kopiuj prompt** — kopiuje prompt do schowka.
-- **Wygeneruj ponownie** albo **Powtórz edycję** — uruchamia ponownie prompt i ustawienia wpisu. Zapisane ziarno nie jest przenoszone, więc powstaje nowa wariacja; wynik trafia do historii i galerii.
-- **Edytuj ten obraz** — rozwija pole instrukcji i tworzy nowy wpis edycji na podstawie pierwszego obrazu z wpisu.
+- **Copy prompt** — copies the prompt to the clipboard.
+- **Generate again** or **Run edit again** — reruns the record's prompt and settings. The saved seed is not carried over, so a new variation is created; the result is added to history and the gallery.
+- **Edit this image** — expands an instruction field and creates a new edit record based on the first image of the record.
 
-Akcje galerii wywołują API QwenCloud bezpośrednio przez Host, bez udziału modelu rozmowy. Każde udane uruchomienie jest płatne według cennika QwenCloud. Jeśli wpis zawiera referencję załącznika DSH, podgląd korzysta z mniejszej wersji utworzonej przez DSH; starsze wpisy ładują oryginalny plik. Wszystkie podglądy są pobierane przez chronioną uwierzytelnieniem trasę lokalną `/imaging-rpc/image`; pliki nie są udostępniane publicznie.
+Gallery actions call the QwenCloud API directly through the Host, without the chat model. Every successful run is billed at QwenCloud prices. If a record has a DSH attachment reference, its preview uses the smaller variant generated by DSH; older records load the original file. All previews are fetched through the authenticated local route `/imaging-rpc/image`; files are not publicly served.
 
-### Ustawienia w Plugins
+### Settings in Plugins
 
-Otwórz **Plugins** i stronę pakietu `dsh-imaging-plugin`. Formularz ustawień zapisuje konfigurację przez edytor DSH; po zapisie plugin jest przeładowywany, więc aktywne żądanie może zostać przerwane. Formularz nie przyjmuje sekretu — podajesz nazwę referencji, a dostępność poświadczenia jest tylko odczytywana z DSH.
+Open the `dsh-imaging-plugin` page under **Plugins**. The settings form saves through the DSH configuration editor; after saving, the plugin reloads, so an active request may be interrupted. The form does not accept secrets — you provide the reference name, and credential availability is read-only from DSH.
 
-## Zapis, prywatność i koszty
+## Storage, privacy, and cost
 
-- Prompt, parametry żądania, klucz w nagłówku `Authorization` i lokalne obrazy wejściowe w formie `data:` URL są wysyłane wyłącznie do skonfigurowanego endpointu QwenCloud. Zmiana `baseURL` kieruje dane pod inny adres.
-- Jeżeli podasz w `images` publiczny URL, QwenCloud pobierze ten zasób samodzielnie. Używaj tylko adresów, które mogą być ujawnione usłudze; nie podawaj prywatnych adresów wymagających autoryzacji.
-- Oryginalne bajty obrazów wynikowych są zapisywane w katalogu `outputDir` z unikalną nazwą; pliki nie są automatycznie usuwane.
-- Jeśli zapis pliku lokalnego się nie uda, obraz może nadal wrócić jako podgląd inline wraz z ostrzeżeniem o braku kopii lokalnej. Gdy zawiedzie także tworzenie załącznika, narzędzie zwraca błąd z przyczyną.
-- DSH przechowuje dodatkowo znormalizowaną kopię jako załącznik w `$DSH_HOME/attachments`. Normalizacja może zmienić format lub wymiary kopii wyświetlanej w rozmowie.
-- Manifest historii zawiera prompt, parametry, ścieżki lokalne lub URL-e źródeł edycji, ścieżki wyników, metryki użycia i ostrzeżenia. Nie zawiera klucza API ani danych base64. Plik może zawierać prywatne opisy i ścieżki — usuń jego wiersze, jeśli chcesz je skasować; nie usuwa to plików obrazów.
-- Plugin nie wysyła telemetrii i nie kontaktuje się z innymi usługami poza skonfigurowanym API QwenCloud oraz pobraniem tymczasowego adresu obrazu wynikowego, jeśli usługa zwróci `url` zamiast `base64`.
-- Każde udane żądanie `imaging_generate` lub `imaging_edit` — również uruchomione z galerii — jest rozliczane przez QwenCloud zgodnie z cennikiem wybranego modelu i regionu. `imaging_status`, `imaging_models`, `imaging_history` i samo wczytanie galerii nie wykonują płatnych żądań.
-- Po HTTP 429 plugin może ponowić żądanie maksymalnie `rateLimitRetries` razy, respektując nagłówek `Retry-After` i ograniczając oczekiwanie do 30 sekund. Odpowiedzi 5xx i limity czasu nie są ponawiane automatycznie, ponieważ żądanie mogło już zostać przyjęte i rozliczone.
+- Prompts, request parameters, the key in the `Authorization` header, and local input images sent as `data:` URLs go only to the configured QwenCloud endpoint. Changing `baseURL` sends the data to a different address.
+- If you supply a public URL in `images`, QwenCloud downloads that resource itself. Use only addresses that may be disclosed to the service; do not provide private addresses requiring authorization.
+- Original output image bytes are saved under `outputDir` with a unique filename; files are not deleted automatically.
+- If the local file write fails, the image may still return as an inline preview with a warning about the missing local copy. When creating an attachment also fails, the tool returns an error with the reason.
+- DSH also stores a normalized copy as an attachment under `$DSH_HOME/attachments`. Normalization may change the format or dimensions of the copy displayed in chat.
+- The history manifest contains prompts, parameters, local paths or URLs of edit sources, result paths, usage metrics, and warnings. It contains no API key or base64 data. The file may contain private descriptions and paths — delete its lines to remove them; this does not delete image files.
+- The plugin sends no telemetry and contacts no service other than the configured QwenCloud API, plus downloading a temporary result image URL if the service returns `url` instead of `base64`.
+- Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by QwenCloud according to the selected model and region. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
+- After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Ograniczenia wersji 0.3.0
+## Limitations of version 0.3.0
 
-- Tylko żądania synchroniczne; nie ma trybu asynchronicznego QwenCloud.
-- Galeria pokazuje najnowsze 20 wpisów i tylko pierwszy obraz każdego wpisu (z licznikiem pozostałych). Brak pełnoekranowego podglądu, porównywania i wyboru innego obrazu z wpisu do edycji.
-- Wpisy historii utworzone przed wersją 0.3.0 nie mają referencji załącznika DSH, więc ich podgląd ładuje oryginalny plik zamiast mniejszej wersji.
-- Brak narzędzia do czyszczenia historii z poziomu UI; wpisy można usuwać, edytując plik `manifest.jsonl`. Usunięcie wpisu nie usuwa plików obrazów.
-- Panel ustawień nie zarządza kluczem API — zmienia tylko referencję poświadczenia. Po zapisie plugin jest przeładowywany.
-- Brak automatycznych ponowień błędów 5xx i limitów czasu; ponawiany jest wyłącznie limit HTTP 429.
-- Edycja jest oparta na promptcie; brak masek, lokalnego inpaintingu i osobnego trybu zachowania twarzy.
-- Historia obejmuje tylko wywołania wykonane od wersji 0.2.0 (pierwszej wersji z manifestem); wcześniejsze obrazy nie są automatycznie importowane.
-- Wejście edycji jest ograniczone do 1–3 obrazów po 10 MiB. Publiczne URL-e muszą być osiągalne dla QwenCloud.
-- `imaging_status` sprawdza jedynie obecność poświadczenia; nie wykonuje płatnego żądania ani testu połączenia.
-- `promptExtendMode` i `enableThinking` dotyczą wyłącznie `imaging_generate`.
-- Techniczne komunikaty błędów zwracane przez Host lub API QwenCloud są wyświetlane po angielsku; etykiety interfejsu i komunikaty walidacji są tłumaczone.
-- Obsługiwane są wyłącznie modele `qwen-image-3.0` i `qwen-image-3.0-pro`.
+- Synchronous requests only; QwenCloud's asynchronous mode is not implemented.
+- The gallery shows the latest 20 records and only the first image of each record (with a count of the others). There is no fullscreen preview, comparison, or choice of another image from a record for editing.
+- Records created before 0.3.0 have no DSH attachment reference, so their preview loads the original file rather than the smaller variant.
+- There is no history cleanup tool in the UI; edit `manifest.jsonl` to remove records. Removing a record does not delete image files.
+- The settings form does not manage the API key — it changes only the credential reference. Saving reloads the plugin.
+- No automatic retries for HTTP 5xx errors or timeouts; only HTTP 429 is retried.
+- Editing is prompt-based; there are no masks, local inpainting, or a dedicated face-preservation mode.
+- History covers only calls made since version 0.2.0 (the first version with a manifest); earlier images are not imported automatically.
+- Edit input is limited to 1–3 images of up to 10 MiB each. Public URLs must be reachable by QwenCloud.
+- `imaging_status` checks credential presence only; it makes no paid request and performs no connection test.
+- `promptExtendMode` and `enableThinking` apply to `imaging_generate` only.
+- Technical error messages returned by the Host or the QwenCloud API are displayed in English; UI labels and form validation messages are translated.
+- Only `qwen-image-3.0` and `qwen-image-3.0-pro` are supported.
 
-## Rozwiązywanie problemów
+## Troubleshooting
 
-| Objaw | Co sprawdzić |
+| Symptom | Check |
 |---|---|
-| `keyReady: false` | Czy w DSH zapisano klucz pod `QWENCLOUD_API_KEY`; jeśli provider używa innej referencji, ustaw ją w `apiKeyEnv`. |
-| HTTP 400, 403 lub 404 / brak dostępu do modelu | Region Frankfurt, zakres wdrożenia **Global**, poprawna nazwa modelu i klucz utworzony w tym regionie. |
-| HTTP 401 / nieprawidłowy lub wygasły klucz | `imaging_status` może nadal pokazywać `keyReady: true`, bo sprawdza tylko obecność poświadczenia. Zaktualizuj klucz w referencji `apiKeyEnv` (domyślnie `QWENCLOUD_API_KEY`) w DSH i ponów wywołanie. |
-| `Local reference image is outside the allowed image directories` | Przenieś obraz do katalogu sesji, `outputDir`, `$DSH_HOME/imaging` albo `$DSH_HOME/attachments`. Nie używaj symlinku wskazującego poza te katalogi. |
-| `Reference image exceeds the 10 MiB limit` lub błąd formatu | Zmniejsz plik do 10 MiB i użyj JPEG, PNG, WEBP, GIF, BMP lub TIFF. |
-| Błąd `model must be one of...`, `n must be...` lub błędu `size` | Dozwolone wartości parametrów i limity obszaru oraz proporcji opisane wyżej. |
-| Obraz jest w rozmowie, ale brak pliku lokalnego | Uprawnienia do zapisu, wolne miejsce i ścieżka `outputDir`; wynik zawiera ostrzeżenie z przyczyną. |
-| Plik jest na dysku, ale brak podglądu w rozmowie | Czy usługa załączników jest dostępna (`inlinePreview` w `imaging_status`) i czy w wyniku nie ma ostrzeżenia o błędzie załącznika. |
-| HTTP 429 nadal po ponowieniach | Zmniejsz liczbę równoległych wywołań lub zwiększ `rateLimitRetries`; plugin przestrzega `Retry-After` do 30 sekund. |
-| HTTP 5xx lub limit czasu żądania | Zwiększ `timeoutMs` albo spróbuj ponownie ręcznie. Plugin nie ponawia takich żądań automatycznie. |
-| Pusta historia po aktualizacji | `imaging_history` pokazuje wyłącznie operacje wykonane od 0.2.0; sprawdź też dostęp do pliku historii w `imaging_status`. |
-| Brak panelu **Obrazy** lub sekcji ustawień na stronie Plugins | Sprawdź, czy pakiet 0.3.0 jest włączony w tym samym profilu i czy strona DSH została odświeżona po aktualizacji. |
-| Nie udało się zapisać ustawień w formularzu | Przeczytaj komunikat formularza; `configEditable` w `imaging_status` musi być `true`. Możesz też nadpisać wpis ręcznie w profilowym `cordis.patch.yml`. |
-| Brak podglądu w galerii mimo istniejącego pliku | Odśwież galerię i sprawdź, czy plik nadal istnieje pod ścieżką z manifestu; podglądy korzystają z chronionej trasy lokalnej DSH. |
-| Brak narzędzi `imaging_*` w nowej sesji | Czy pakiet jest włączony w **Plugins** w tym samym profilu, czy wersja DSH spełnia wymaganie i czy preset udostępnia narzędzia. |
+| `keyReady: false` | Whether DSH stores a key under `QWENCLOUD_API_KEY`; if the provider uses another reference, set it in `apiKeyEnv`. |
+| HTTP 400, 403, or 404 / no model access | Frankfurt region, **Global** deployment scope, correct model name, and a key created in that region. |
+| HTTP 401 / invalid or expired key | `imaging_status` may still show `keyReady: true` because it only checks credential presence. Update the key referenced by `apiKeyEnv` (normally `QWENCLOUD_API_KEY`) in DSH and retry. |
+| `Local reference image is outside the allowed image directories` | Move the image into the session directory, `outputDir`, `$DSH_HOME/imaging`, or `$DSH_HOME/attachments`. Do not use a symlink pointing outside those directories. |
+| `Reference image exceeds the 10 MiB limit` or a format error | Reduce the file to 10 MiB and use JPEG, PNG, WEBP, GIF, BMP, or TIFF. |
+| `model must be one of...`, `n must be...`, or a `size` error | The allowed parameter values and area/aspect limits described above. |
+| The image is in chat but there is no local file | Write permissions, free disk space, and the `outputDir` path; the result contains a warning with the reason. |
+| The file is on disk but there is no inline preview in chat | Whether the attachment service is available (`inlinePreview` in `imaging_status`) and whether the result contains an attachment warning. |
+| HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
+| HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
+| Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
+| The **Imaging** panel or the settings section is missing | Check that the 0.3.0 package is enabled in the same profile and refresh the DSH page after updating. |
+| Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
+| The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |
+| No `imaging_*` tools in a new session | Whether the package is enabled under **Plugins** in the same profile, whether the DSH version meets the requirement, and whether the preset exposes tools. |
 
-## Rozwój
+## Development
 
-Brak zależności npm i etapu budowania.
+No npm dependencies and no build step.
 
 ```bash
 npm test
 npm run check
 ```
 
-Testy używają lokalnego serwera HTTP i nie wywołują płatnego API QwenCloud. Pokrywają generowanie, edycję, dozwolone źródła obrazów, manifest historii, ponowienia 429, odpowiedzi 5xx, częściowe błędy zapisu, akcje galerii, trasę RPC oraz ładowanie bundle'a klienta i kompletność słowników.
+Tests use a local HTTP server and never call the paid QwenCloud API. They cover generation, editing, allowed image sources, the history manifest, HTTP 429 retries, 5xx responses, partial save failures, gallery actions, the RPC route, client bundle loading, and dictionary completeness.
 
-Struktura:
+Structure:
 
-- `index.js` — wejście Host: pięć narzędzi, walidacja, obrazy referencyjne, wywołanie API, zapis plików i załączników, manifest historii, usługa akcji galerii oraz chroniona trasa RPC.
-- `client.js` — gotowy bundle klienta: galeria **Obrazy**, formularz ustawień, ikona panelu; korzysta z React dostarczanego przez DSH.
-- `cordis.patch.yml` — domyślny wiersz pluginu i konfiguracja.
-- `test/smoke.mjs` — testy jednostkowe i integracyjne z lokalnym serwerem HTTP.
-- `test/client.mjs` — test ładowania bundle'a klienta, rejestracji slotów i kompletności tłumaczeń.
-- `locale/en.json`, `locale/pl.json`, `locale/zh.json` — metadane pluginu w UI.
-- `icon.svg` — ikona pluginu.
+- `index.js` — Host entry: five tools, validation, reference images, API calls, file and attachment storage, history manifest, gallery action service, and the protected RPC route.
+- `client.js` — prebuilt client bundle: **Imaging** gallery, settings form, and panel icon; uses React provided by DSH.
+- `cordis.patch.yml` — default plugin row and configuration.
+- `test/smoke.mjs` — unit and integration tests with a local HTTP server.
+- `test/client.mjs` — client bundle loading, slot registration, and translation completeness tests.
+- `locale/en.json`, `locale/zh.json` — plugin UI metadata.
+- `icon.svg` — plugin icon.
 
-## Chińska dokumentacja
+## Chinese documentation
 
-Pełne chińskie README jest dostępne w [README.zh.md](README.zh.md).
+A full Chinese README is available in [README.zh.md](README.zh.md).
 
-## Licencja
+## License
 
-MIT. Zobacz [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

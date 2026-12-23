@@ -43,7 +43,6 @@ assert.deepEqual(Array.from(clientModule.inject), ['locale', 'slots'])
 assert.equal(typeof clientModule.apply, 'function')
 
 const dicts = new Map()
-const addedLanguages = []
 const registrations = []
 const disposers = []
 const ctx = {
@@ -66,13 +65,6 @@ const ctx = {
         ? key.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? ''))
         : key
     },
-    getSnapshot() {
-      return { active: 'en', locales: [{ id: 'en', label: 'English' }, { id: 'zh', label: '中文' }], revision: 0 }
-    },
-    addLanguage(input) {
-      addedLanguages.push({ ...input })
-      return () => {}
-    },
   },
   slots: {
     inject(name, callback) {
@@ -89,11 +81,10 @@ const ctx = {
 }
 
 clientModule.apply(ctx)
-assert.deepEqual(addedLanguages, [{ id: 'pl', label: 'Polski', fallback: 'en' }])
-assert.equal(dicts.size, 3)
-assert.deepEqual([...dicts.keys()].sort(), ['en', 'pl', 'zh'])
+assert.equal(dicts.size, 2)
+assert.deepEqual([...dicts.keys()].sort(), ['en', 'zh'])
 const englishKeys = Object.keys(dicts.get('en')).sort()
-for (const language of ['pl', 'zh']) {
+for (const language of ['zh']) {
   assert.deepEqual(Object.keys(dicts.get(language)).sort(), englishKeys, `${language} dictionary keys match English`)
 }
 for (const key of new Set([...source.matchAll(/\bt\('([^']+)'/g)].map(match => match[1]))) {
