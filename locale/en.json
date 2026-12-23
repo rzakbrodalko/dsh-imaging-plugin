@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Image generation and editing",
-    "description": "Generate and edit images in chat with QwenCloud Qwen Image 3.0. Adds five imaging_* tools, an Imaging sidebar gallery for previewing results, copying prompts, generating again, and editing a saved image, plus a settings form on the plugin's Plugins page. Results are saved under $DSH_HOME/imaging by default, recorded in a local manifest, and returned as inline previews when attachment storage is available. The settings form changes endpoint, model, credential reference, output directory, timeout, and 429 retries, and offers a write-only API key field stored in DSH credentials. Requires a QwenCloud pay-as-you-go API key for Frankfurt; QWENCLOUD_IMAGE_API_KEY is used by default."
+    "description": "Generate and edit images in chat with pluggable image providers: QwenCloud Qwen Image 3.0 and OpenAI Images (including OpenAI-compatible base URLs). Adds five imaging_* tools, an Imaging sidebar gallery, and a settings form on the plugin's Plugins page for provider, endpoint, default model, credential reference, output directory, timeout, 429 retries, and a write-only API key stored in DSH credentials. Results are saved under $DSH_HOME/imaging, recorded in a local manifest, and returned inline when attachment storage is available. QwenCloud requires a Frankfurt key and Global scope; OpenAI requires its own API key. Provider-specific capabilities control which parameters and edit paths are exposed."
   }
 }

@@ -2,37 +2,50 @@
 
 English | [中文](README.zh.md)
 
-**Image generation and editing in DeepSeek Harness (DSH) through QwenCloud Qwen Image 3.0.**
+**Image generation and editing in DeepSeek Harness (DSH) with pluggable QwenCloud and OpenAI Images providers.**
 
 Create images from text prompts and edit existing photos or illustrations directly in chat. The model calls `imaging_generate` or `imaging_edit`; results are saved locally, recorded in local history, and displayed in chat as images. You can also browse, rerun, and edit them from the **Imaging** gallery in the sidebar.
 
-A community plugin for DSH. It is not an official DeepSeek or QwenCloud project.
+A community plugin for DSH. It is not an official DeepSeek, QwenCloud, or OpenAI project.
 
 ## What it does
 
+- **Pluggable image providers** — `qwencloud` (default) and `openai`. The active provider exposes only its supported parameters.
 - **Chat generation** — `imaging_generate` creates an image from a text prompt when you ask for an illustration, drawing, or graphic.
-- **Image editing** — `imaging_edit` changes an existing image according to an instruction. It accepts 1–3 input images: local files or public URLs.
-- **Five tools** — `imaging_generate`, `imaging_edit`, `imaging_history`, `imaging_status`, and `imaging_models`. History, status, and the model list do not create images or consume QwenCloud credits.
-- **Two models** — `qwen-image-3.0` (the default standard model) and `qwen-image-3.0-pro` (higher quality at a higher cost).
+- **Image editing** — `imaging_edit` changes an existing image according to an instruction, using 1–3 reference images.
+- **Five tools** — `imaging_generate`, `imaging_edit`, `imaging_history`, `imaging_status`, and `imaging_models`. History, status, and model discovery do not create images or consume provider credits.
 - **Local storage and preview** — original bytes are saved under `$DSH_HOME/imaging`, while a normalized copy returns as a DSH image attachment and is visible in chat.
-- **History** — successful generations and edits are appended to `$DSH_HOME/imaging/manifest.jsonl`; `imaging_history` returns the newest records without calling the API.
+- **History** — successful generations and edits are appended to `$DSH_HOME/imaging/manifest.jsonl`, including the provider that created them. `imaging_history` returns the newest records without calling a provider.
 - **Sidebar gallery** — the **Imaging** entry opens the latest 20 history records with a preview, prompt, and metadata. A card can copy the prompt, run the operation again, or edit the first image of the record.
-- **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, plus a write-only API key field. Saving settings uses the DSH configuration editor and reloads the plugin; saving or clearing the key uses the DSH credential store without a reload.
-- **Quality controls** — `imaging_generate` supports `promptExtendMode` (`direct`/`agent`) and `enableThinking`; both image tools accept size, image count, negative prompt, seed, and watermark.
-- **DSH credentials** — the key is resolved for each call from the DSH credential store as `QWENCLOUD_IMAGE_API_KEY`; the reference name can be changed in configuration, and the settings form can replace or clear the stored value. The key is never returned in tool output or stored in history or configuration.
+- **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, plus a write-only API key field. Saving settings uses the DSH configuration editor and reloads the plugin; saving or clearing the key uses the DSH credential store without a reload.
+- **DSH credentials** — each provider has its own default credential reference. Keys are never returned in tool output or stored in history or configuration.
 - **Failure resilience** — HTTP 429 is retried a limited number of times. HTTP 5xx errors and timeouts are not retried automatically, avoiding the risk of double billing. A failed local file or attachment write does not remove access to the other copy of the result.
 - **No npm dependencies** — the Host uses only Node.js built-ins and the client uses the React provided by DSH; there is no build step.
 - **Two UI languages** — English and Chinese.
 
-The default endpoint is `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations` (Frankfurt). Qwen Image 3.0 is available in a QwenCloud workspace with the **Global** deployment scope; it is not offered in the EU-only scope.
+## Supported providers
+
+| Provider id | Display name | Default base URL | Default model | Default key reference |
+|---|---|---|---|---|
+| `qwencloud` | QwenCloud Qwen Image 3.0 | `https://eu-central-1.maas.qwencloudapi.com/compatible-mode` | `qwen-image-3.0` (or `qwen-image-3.0-pro`) | `QWENCLOUD_IMAGE_API_KEY` |
+| `openai` | OpenAI Images | `https://api.openai.com/v1` | `gpt-image-1` | `OPENAI_API_KEY` |
+
+Provider-specific behavior:
+
+- **QwenCloud** uses its OpenAI-compatible JSON image endpoint for both generation and editing. Editing sends `image` as a top-level field containing data URLs or public URLs, and accepts JPEG, PNG, WEBP, GIF, BMP, and TIFF references. It supports `negative`, `promptExtend`, `promptExtendMode`, `enableThinking`, `seed`, and `watermark`, up to 6 images per generation, and up to 3 reference images per edit.
+- **OpenAI Images** sends JSON to `/images/generations` for generation and multipart form data to `/images/edits` for editing. Editing requires local reference files (URLs must be downloaded into an allowed directory first), accepts PNG, JPEG, and WEBP references, and sends `image` for one file or `image[]` for several. Qwen-only parameters are absent from its tool schema. Model support for editing and multiple inputs depends on the selected OpenAI model or compatible gateway.
+- The provider is selected explicitly by id; the plugin does not guess it from the base URL. A custom base URL can point at an OpenAI-compatible gateway for the `openai` adapter.
+
+For QwenCloud, the default Frankfurt endpoint is `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations`; Qwen Image 3.0 requires a QwenCloud workspace with the **Global** deployment scope. It is not offered in the EU-only scope.
 
 ## Requirements
 
 - DeepSeek Harness `^0.3.0-rc.5` (prepared and verified on `0.3.0-rc.5`).
 - Node.js 20 or newer.
-- A paid QwenCloud API key created in the Frankfurt region (`eu-central-1`).
-- A QwenCloud workspace in the Frankfurt region with the **Global** deployment scope.
-- For the default configuration: a DSH credential stored under `QWENCLOUD_IMAGE_API_KEY`.
+- Account and API key for the provider you select:
+  - QwenCloud: a paid key created in the Frankfurt region (`eu-central-1`) and a workspace with the **Global** deployment scope.
+  - OpenAI Images: an OpenAI API key (or an API key for an OpenAI-compatible gateway) and access to the selected model.
+- For QwenCloud's default configuration: a DSH credential stored under `QWENCLOUD_IMAGE_API_KEY`.
 
 ## Installation
 
@@ -58,13 +71,14 @@ A linked install reads the files in place and works across the whole DSH profile
 
 ## Configuration
 
-The package defaults to:
+The package defaults to the QwenCloud provider:
 
 ```yaml
 - insert:
     - id: dsh-imaging
       name: 'dsh-imaging-plugin'
       config:
+        provider: qwencloud
         baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
         model: qwen-image-3.0
         apiKeyEnv: QWENCLOUD_IMAGE_API_KEY
@@ -74,31 +88,35 @@ The package defaults to:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `baseURL` | Frankfurt endpoint above | OpenAI-compatible API base URL. It may include `/v1` or omit it; the full `/v1/images/generations` URL is also accepted. |
-| `model` | `qwen-image-3.0` | Default model: `qwen-image-3.0` or `qwen-image-3.0-pro`. |
-| `apiKeyEnv` | `QWENCLOUD_IMAGE_API_KEY` | DSH credential reference name. |
+| `provider` | `qwencloud` | Image provider id: `qwencloud` or `openai`. |
+| `baseURL` | provider default from the table above | Provider API base URL. It may include `/v1` or omit it; full generation/edit URLs are accepted and normalized. |
+| `model` | provider default from the table above | Default model. QwenCloud accepts `qwen-image-3.0` or `qwen-image-3.0-pro`; OpenAI accepts any non-empty model id and suggests a list in the form. |
+| `apiKeyEnv` | provider default from the table above | DSH credential reference name. |
 | `outputDir` | `$DSH_HOME/imaging` | Directory for original images. |
 | `timeoutMs` | `600000` | Per-request timeout in ms, from 1000 to 3600000. |
 | `rateLimitRetries` | `2` | Number of retries for HTTP 429 only, from 0 to 5. |
 
-The configuration has no field for a literal API key. Use the write-only API key field on the plugin settings page, or store the key in DSH credentials directly. Changing the key takes effect on the next tool call without a restart. If the QwenCloud provider uses a different credential reference, set it in `apiKeyEnv`.
+The configuration has no field for a literal API key. Use the write-only API key field on the plugin settings page, or store the key in DSH credentials directly. Changing the key takes effect on the next tool call without a restart.
 
-The default reference is dedicated to this plugin (`QWENCLOUD_IMAGE_API_KEY`) and does not have to match the QwenCloud chat provider. Versions before 0.3.2 used `QWENCLOUD_API_KEY`; that stored credential is left untouched. After upgrading an existing install, either enter the key for the dedicated reference on the settings page or set `apiKeyEnv` to `QWENCLOUD_API_KEY` if you intentionally want to share it.
+The default QwenCloud reference is dedicated to this plugin (`QWENCLOUD_IMAGE_API_KEY`) and does not have to match the QwenCloud chat provider. The `openai` adapter defaults to `OPENAI_API_KEY`. Versions before 0.3.2 used `QWENCLOUD_API_KEY` for QwenCloud; that stored credential is left untouched. After upgrading an existing install, either enter the key for the dedicated reference on the settings page or set `apiKeyEnv` to `QWENCLOUD_API_KEY` if you intentionally want to share it.
 
-In version 0.3.2, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
+In version 0.4.0, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
 
-You can also change the endpoint, model, or other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
+You can also change the provider and other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
 ```yaml
 - id: dsh-imaging
   name: dsh-imaging-plugin
   config:
+    provider: qwencloud
     baseURL: https://eu-central-1.maas.qwencloudapi.com/compatible-mode
     model: qwen-image-3.0-pro
     apiKeyEnv: QWENCLOUD_IMAGE_API_KEY
     timeoutMs: 600000
     rateLimitRetries: 2
 ```
+
+For an OpenAI Images configuration, use `provider: openai`, `baseURL: https://api.openai.com/v1`, `model: gpt-image-1`, and `apiKeyEnv: OPENAI_API_KEY`.
 
 Never put an API key in the configuration file. Changing `outputDir` does not move older files or history records.
 
@@ -112,7 +130,7 @@ Ask in ordinary language in the chat:
 Generate an image: a small bakery in Frankfurt at sunrise, warm window light, film photography.
 ```
 
-The model calls:
+With the default QwenCloud provider, the model calls:
 
 ```text
 imaging_generate({
@@ -130,19 +148,24 @@ imaging_generate({
 })
 ```
 
-`imaging_generate` accepts:
+`imaging_generate` accepts these common parameters:
 
 - `prompt` — required, non-empty image description;
-- `model` — `qwen-image-3.0` or `qwen-image-3.0-pro`;
-- `size` — `WIDTHxHEIGHT` with `x` or `*` as the separator, or `auto`; default `1024x1024`, total area from 262,144 to 4,194,304 pixels, aspect ratio from 1:8 to 8:1;
+- `model` — model id; QwenCloud accepts `qwen-image-3.0` or `qwen-image-3.0-pro`, while OpenAI accepts a configured/custom model id;
+- `size` — `WIDTHxHEIGHT` with `x` or `*` as the separator, or `auto`; default `1024x1024`, total area from 262,144 to 4,194,304 pixels, aspect ratio from 1:8 to 8:1. This is a broad plugin-side check; a provider or model may accept a narrower set of sizes;
 - `n` — number of images from 1 to 6, default 1;
+- `name` — optional filename prefix, sanitized.
+
+With QwenCloud, the following parameters are also available:
+
 - `negative` — optional negative prompt;
 - `promptExtend` — whether the service may rewrite the prompt; the service default applies when omitted;
 - `promptExtendMode` — `direct` directly rewrites the prompt; `agent` uses agentic prompt enhancement and applies to text-to-image generation only;
 - `enableThinking` — whether the service may use thinking mode; effective only with `promptExtend: true`;
 - `seed` — optional seed from 0 to 2147483647;
-- `watermark` — whether to add a watermark; the service default applies when omitted;
-- `name` — optional filename prefix, sanitized.
+- `watermark` — whether to add a watermark; the service default applies when omitted.
+
+With OpenAI Images, only the common parameters are exposed; passing a QwenCloud-only parameter returns a provider-not-supported error.
 
 ### Image editing
 
@@ -152,7 +175,7 @@ Point to an image and describe the change, for example:
 Edit images/bakery.png: change day to night, add warm light in the windows, and keep the composition.
 ```
 
-The model calls:
+With the default QwenCloud provider, the model calls:
 
 ```text
 imaging_edit({
@@ -166,9 +189,10 @@ imaging_edit({
 })
 ```
 
-`imaging_edit` accepts the same parameters as `imaging_generate`, except `promptExtendMode` and `enableThinking`, plus:
+`imaging_edit` accepts the common parameters (`prompt`, `model`, `size`, `n`, `name`) plus provider-specific parameters, and:
 
-- `images` — an array of 1–3 input images; each item is a local path or a public `http(s)://` URL.
+- `images` — an array of 1–3 input images. For QwenCloud, each item may be a local path or a public `http(s)://` URL. For OpenAI Images, each item must be a local path; download remote images into an allowed directory first.
+- For QwenCloud, Qwen-only parameters (`negative`, `promptExtend`, `seed`, `watermark`) are also accepted. `promptExtendMode` and `enableThinking` apply to `imaging_generate` only.
 
 Local paths must point to a file in one of the allowed directories:
 
@@ -177,7 +201,21 @@ Local paths must point to a file in one of the allowed directories:
 - `$DSH_HOME/imaging`;
 - `$DSH_HOME/attachments`.
 
-Supported formats are JPEG, PNG, WEBP, GIF, BMP, and TIFF, up to 10 MiB per image. Relative paths resolve against the session directory. DSH normalizes chat attachments, but this plugin reads the specified source file unchanged.
+QwenCloud accepts JPEG, PNG, WEBP, GIF, BMP, and TIFF references; OpenAI Images accepts PNG, JPEG, and WEBP. Each reference is limited to 10 MiB. Relative paths resolve against the session directory. DSH normalizes chat attachments, but this plugin reads the specified source file unchanged.
+
+### OpenAI Images provider
+
+Set **Provider** to `OpenAI Images` in the settings form (or `provider: openai` in configuration). The defaults become:
+
+```text
+baseURL:    https://api.openai.com/v1
+model:      gpt-image-1
+apiKeyEnv:  OPENAI_API_KEY
+```
+
+The model field is free-form so compatible gateways and newer model ids can be used; the form suggests `gpt-image-1`, `gpt-image-1-mini`, `dall-e-3`, and `dall-e-2`. Check that the selected model supports the requested operation (for example, editing and multiple inputs are model-dependent). The plugin applies the broad size check described above; for example, `gpt-image-1` commonly accepts `auto`, `1024x1024`, `1024x1536`, and `1536x1024`, but this adapter does not enforce a model-specific closed list.
+
+Generation sends JSON to `/images/generations`. Editing sends multipart form data to `/images/edits`, with `image` for one local file or `image[]` for multiple local files. The adapter expects an OpenAI Images-style response containing `data[].b64_json` or `data[].url`; URL results are downloaded locally. All generated and edited images still become local files, DSH attachments, history records, and gallery cards.
 
 ### History, status, and models
 
@@ -185,7 +223,9 @@ Supported formats are JPEG, PNG, WEBP, GIF, BMP, and TIFF, up to 10 MiB per imag
 imaging_history({ limit: 10 })
 ```
 
-Returns the newest records from `$DSH_HOME/imaging/manifest.jsonl`: operation kind, prompt, model, parameters, image paths, edit sources, and whether the file still exists. `limit` ranges from 1 to 50, default 10. History records contain neither the API key nor base64 image data.
+Returns the newest records from `$DSH_HOME/imaging/manifest.jsonl`: operation kind, provider, prompt, model, parameters, image paths, edit sources, and whether the file still exists. `limit` ranges from 1 to 50, default 10. History records contain neither the API key nor base64 image data.
+
+The gallery's **Generate again**, **Run edit again**, and editing actions require the record's provider to match the current provider. Legacy records without a provider field are treated as QwenCloud. Switch the provider in settings to rerun an entry created with another provider.
 
 Check the backend without generating an image:
 
@@ -193,9 +233,9 @@ Check the backend without generating an image:
 imaging_status
 ```
 
-The result shows the endpoint, region, model, output directory, history file, timeout, 429 retry count, image limits, whether the key is available (`keyReady`), and its source type. It never contains the key value.
+The result shows the provider, endpoints, model, output directory, history file, timeout, 429 retry count, capabilities, image limits, whether the key is available (`keyReady`), and its source type. It never contains the key value.
 
-List models:
+List the configured provider's model options and capabilities:
 
 ```text
 imaging_models
@@ -208,33 +248,38 @@ Select **Imaging** in the left sidebar. The gallery loads the latest 20 manifest
 Each card shows a preview of the first image of the record (with a count when there are more results), the operation kind, date, model, size, and prompt. Available actions:
 
 - **Copy prompt** — copies the prompt to the clipboard.
-- **Generate again** or **Run edit again** — reruns the record's prompt and settings. The saved seed is not carried over, so a new variation is created; the result is added to history and the gallery.
+- **Generate again** or **Run edit again** — reruns the record's prompt and settings when the current provider matches. The saved seed is not carried over, so a new variation is created; the result is added to history and the gallery.
 - **Edit this image** — expands an instruction field and creates a new edit record based on the first image of the record.
 
-Gallery actions call the QwenCloud API directly through the Host, without the chat model. Every successful run is billed at QwenCloud prices. If a record has a DSH attachment reference, its preview uses the smaller variant generated by DSH; older records load the original file. All previews are fetched through the authenticated local route `/imaging-rpc/image`; files are not publicly served.
+Cards also show the provider label. When an entry was created by a different provider than the active one, rerun and edit actions are disabled and a visible note explains which provider to switch to in settings.
+
+Gallery actions call the active provider directly through the Host, without the chat model. Every successful run is billed by that provider. If a record has a DSH attachment reference, its preview uses the smaller variant generated by DSH; older records load the original file. All previews are fetched through the authenticated local route `/imaging-rpc/image`; files are not publicly served.
 
 ### Settings in Plugins
 
 Open the `dsh-imaging-plugin` page under **Plugins**. Saving settings uses the DSH configuration editor; after saving, the plugin reloads, so an active request may be interrupted.
 
-The **API key** field is separate and write-only. **Save key** stores the value through DSH `credentials.set` under the configured reference, and **Clear stored key** removes the stored value through `credentials.unset`; neither action reloads the plugin. The full key is never displayed — the form shows availability and, when DSH provides one, a masked preview. Saving replaces the credential used by every feature that shares the reference; clearing affects those features too and may reveal an environment fallback. If you change the credential reference, save the settings first and then enter the key for the new reference.
+The **API key** field is separate and write-only. **Save key** stores the value through DSH `credentials.set` under the configured reference, and **Clear stored key** removes the stored value through `credentials.unset`; neither action reloads the plugin. The full key is never displayed — the form shows availability and, when DSH provides one, a masked preview. Saving replaces the credential used by every feature that shares the reference; clearing affects those features too and may reveal an environment fallback. If you change the provider or credential reference, save the settings first and then enter the key for the new reference.
 
 ## Storage, privacy, and cost
 
-- Prompts, request parameters, the key in the `Authorization` header, and local input images sent as `data:` URLs go only to the configured QwenCloud endpoint. Changing `baseURL` sends the data to a different address.
+- Prompts, request parameters, the key in the `Authorization` header, and local input images are sent only to the configured provider endpoint. QwenCloud receives local images as `data:` URLs; OpenAI receives them as multipart files. Changing `baseURL` sends data to a different address.
 - The API key is stored by the DSH credential store under the reference in `apiKeyEnv`. The settings form sends it only over the authenticated local Host route and never writes it to plugin configuration or history. Clearing removes the stored value under that reference and may make an environment fallback active again.
-- If you supply a public URL in `images`, QwenCloud downloads that resource itself. Use only addresses that may be disclosed to the service; do not provide private addresses requiring authorization.
+- If you supply a public URL in `images` while using QwenCloud, QwenCloud downloads that resource itself. Use only addresses that may be disclosed to the provider; do not provide private addresses requiring authorization.
 - Original output image bytes are saved under `outputDir` with a unique filename; files are not deleted automatically.
 - If the local file write fails, the image may still return as an inline preview with a warning about the missing local copy. When creating an attachment also fails, the tool returns an error with the reason.
 - DSH also stores a normalized copy as an attachment under `$DSH_HOME/attachments`. Normalization may change the format or dimensions of the copy displayed in chat.
-- The history manifest contains prompts, parameters, local paths or URLs of edit sources, result paths, usage metrics, and warnings. It contains no API key or base64 data. The file may contain private descriptions and paths — delete its lines to remove them; this does not delete image files.
-- The plugin sends no telemetry and contacts no service other than the configured QwenCloud API, plus downloading a temporary result image URL if the service returns `url` instead of `base64`.
-- Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by QwenCloud according to the selected model and region. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
+- The history manifest contains provider, prompt, parameters, local paths or URLs of edit sources, result paths, usage metrics, and warnings. It contains no API key or base64 data. The file may contain private descriptions and paths — delete its lines to remove them; this does not delete image files.
+- The plugin sends no telemetry and contacts no service other than the configured image provider, plus downloading a temporary result image URL if the service returns `url` instead of `base64`.
+- Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by the active provider according to its pricing. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
 - After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Limitations of version 0.3.2
+## Limitations of version 0.4.0
 
-- Synchronous requests only; QwenCloud's asynchronous mode is not implemented.
+- Synchronous requests only; asynchronous provider modes are not implemented.
+- The OpenAI Images adapter is covered by local mock-server tests, not by a live OpenAI API call in this workspace. Model-specific support for editing and multiple inputs depends on the selected OpenAI model or compatible gateway.
+- Editing through the OpenAI adapter requires local image files; public edit URLs are supported only by the QwenCloud adapter.
+- History rerun/edit actions require the active provider to match the record's provider.
 - The gallery shows the latest 20 records and only the first image of each record (with a count of the others). There is no fullscreen preview, comparison, or choice of another image from a record for editing.
 - Records created before 0.3.0 have no DSH attachment reference, so their preview loads the original file rather than the smaller variant.
 - There is no history cleanup tool in the UI; edit `manifest.jsonl` to remove records. Removing a record does not delete image files.
@@ -242,19 +287,22 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 - No automatic retries for HTTP 5xx errors or timeouts; only HTTP 429 is retried.
 - Editing is prompt-based; there are no masks, local inpainting, or a dedicated face-preservation mode.
 - History covers only calls made since version 0.2.0 (the first version with a manifest); earlier images are not imported automatically.
-- Edit input is limited to 1–3 images of up to 10 MiB each. Public URLs must be reachable by QwenCloud.
+- Edit input is limited to 1–3 images of up to 10 MiB each. QwenCloud accepts JPEG, PNG, WEBP, GIF, BMP, and TIFF and public URLs; OpenAI accepts PNG, JPEG, and WEBP local files. QwenCloud public URLs must be reachable by QwenCloud.
 - `imaging_status` checks credential presence only; it makes no paid request and performs no connection test.
-- `promptExtendMode` and `enableThinking` apply to `imaging_generate` only.
-- Technical error messages returned by the Host or the QwenCloud API are displayed in English; UI labels and form validation messages are translated.
-- Only `qwen-image-3.0` and `qwen-image-3.0-pro` are supported.
+- QwenCloud-only parameters are hidden from the OpenAI tool schema and rejected if called directly. `promptExtendMode` and `enableThinking` apply to `imaging_generate` only.
+- OpenAI model suggestions are examples, not a live model catalog; any non-empty model id is accepted so newer models and compatible gateways can be used.
+- Technical error messages returned by the Host or a provider API are displayed in English; UI labels and form validation messages are translated.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| `keyReady: false` | Whether DSH stores a key under `QWENCLOUD_IMAGE_API_KEY`; if the provider uses another reference, set it in `apiKeyEnv`. |
-| HTTP 400, 403, or 404 / no model access | Frankfurt region, **Global** deployment scope, correct model name, and a key created in that region. |
-| HTTP 401 / invalid or expired key | `imaging_status` may still show `keyReady: true` because it only checks credential presence. Update the key referenced by `apiKeyEnv` (normally `QWENCLOUD_IMAGE_API_KEY`) in DSH and retry. |
+| `keyReady: false` | Whether DSH stores a key under the configured `apiKeyEnv`. Defaults: `QWENCLOUD_IMAGE_API_KEY` for QwenCloud and `OPENAI_API_KEY` for OpenAI. |
+| HTTP 400, 403, or 404 / no model access | Provider and region, correct model id, a key with access to that model, and for QwenCloud the Frankfurt region and **Global** deployment scope. |
+| HTTP 401 / invalid or expired key | `imaging_status` may still show `keyReady: true` because it only checks credential presence. Update the key referenced by `apiKeyEnv` in DSH and retry. |
+| `Provider "openai" does not support these arguments: ...` | Those parameters are QwenCloud-only. Omit them or switch the provider back to QwenCloud. |
+| `OpenAI Images editing requires local image files` | Download the URL into the session workspace, `outputDir`, `$DSH_HOME/imaging`, or `$DSH_HOME/attachments` and pass the local path. |
+| `This history entry was created with provider ...` | Switch the provider in settings to the entry's provider before rerunning or editing it. |
 | `Local reference image is outside the allowed image directories` | Move the image into the session directory, `outputDir`, `$DSH_HOME/imaging`, or `$DSH_HOME/attachments`. Do not use a symlink pointing outside those directories. |
 | `Reference image exceeds the 10 MiB limit` or a format error | Reduce the file to 10 MiB and use JPEG, PNG, WEBP, GIF, BMP, or TIFF. |
 | `model must be one of...`, `n must be...`, or a `size` error | The allowed parameter values and area/aspect limits described above. |
@@ -263,7 +311,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 | HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
 | HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
 | Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
-| The **Imaging** panel or the settings section is missing | Check that the 0.3.2 package is enabled in the same profile and refresh the DSH page after updating. |
+| The **Imaging** panel or the settings section is missing | Check that the 0.4.0 package is enabled in the same profile and refresh the DSH page after updating. |
 | Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
 | API key could not be saved or cleared | Read the form message; credential storage must be available in the current profile and the configured `apiKeyEnv` reference must be valid. |
 | The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |
@@ -278,14 +326,14 @@ npm test
 npm run check
 ```
 
-Tests use a local HTTP server and never call the paid QwenCloud API. They cover generation, editing, allowed image sources, the history manifest, HTTP 429 retries, 5xx responses, partial save failures, gallery actions, the RPC route, client bundle loading, and dictionary completeness.
+Tests use local HTTP servers and never call a paid provider API. They cover QwenCloud and OpenAI Images (including JSON generation and multipart edits), provider-specific tool schemas, allowed image sources, the history manifest, provider mismatch handling, HTTP 429 retries, 5xx responses, partial save failures, gallery actions, the RPC route, client bundle loading, and dictionary completeness.
 
 Structure:
 
-- `index.js` — Host entry: five tools, validation, reference images, API calls, file and attachment storage, history manifest, gallery action service, and the protected RPC route.
-- `client.js` — prebuilt client bundle: **Imaging** gallery, settings form, and panel icon; uses React provided by DSH.
+- `index.js` — Host entry: provider registry, provider-specific request adapters, five tools, validation, reference images, file and attachment storage, history manifest, gallery action service, and the protected RPC route.
+- `client.js` — prebuilt client bundle: **Imaging** gallery, provider-aware settings form, and panel icon; uses React provided by DSH.
 - `cordis.patch.yml` — default plugin row and configuration.
-- `test/smoke.mjs` — unit and integration tests with a local HTTP server.
+- `test/smoke.mjs` — unit and integration tests with local HTTP servers for QwenCloud and OpenAI Images.
 - `test/client.mjs` — client bundle loading, slot registration, and translation completeness tests.
 - `locale/en.json`, `locale/zh.json` — plugin UI metadata.
 - `icon.svg` — plugin icon.

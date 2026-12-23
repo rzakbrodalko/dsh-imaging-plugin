@@ -7,10 +7,12 @@ window.__ModuleLoader__.load({
 
     const NS = 'dsh-imaging'
     const MODELS = ['qwen-image-3.0', 'qwen-image-3.0-pro']
+    const DEFAULT_PROVIDER = 'qwencloud'
+    const DEFAULT_KEY_REF = 'QWENCLOUD_IMAGE_API_KEY'
 
     const EN = {
       'Imaging': 'Imaging',
-      'Qwen Image studio': 'Qwen Image studio',
+      'Image studio': 'Image studio',
       'Refresh': 'Refresh',
       'Loading…': 'Loading…',
       'Refresh failed: {error}': 'Refresh failed: {error}',
@@ -44,7 +46,7 @@ window.__ModuleLoader__.load({
       'No images yet': 'No images yet',
       'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.': 'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.',
       'Imaging settings': 'Imaging settings',
-      'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.': 'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.',
+      'Configure the image provider, endpoint, default model, and retry policy. Saving settings reloads the plugin; the API key is saved separately in DSH credentials.': 'Configure the image provider, endpoint, default model, and retry policy. Saving settings reloads the plugin; the API key is saved separately in DSH credentials.',
       'Base URL': 'Base URL',
       'Default model': 'Default model',
       'Credential reference': 'Credential reference',
@@ -52,7 +54,7 @@ window.__ModuleLoader__.load({
       'Request timeout (ms)': 'Request timeout (ms)',
       '429 retry limit': '429 retry limit',
       'Base URL is required.': 'Base URL is required.',
-      'Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.': 'Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.',
+      'Credential reference must be a valid variable name (letters, digits and underscores).': 'Credential reference must be a valid variable name (letters, digits and underscores).',
       'Timeout must be an integer from 1000 to 3600000.': 'Timeout must be an integer from 1000 to 3600000.',
       '429 retry limit must be an integer from 0 to 5.': '429 retry limit must be an integer from 0 to 5.',
       'Output directory must be an absolute path.': 'Output directory must be an absolute path.',
@@ -68,7 +70,7 @@ window.__ModuleLoader__.load({
       'Credentials are managed by DSH and are never stored or displayed here.': 'Credentials are managed by DSH and are never stored or displayed here.',
       'History file: {path}': 'History file: {path}',
       'Configuration cannot be saved in this profile because the configuration editor is unavailable.': 'Configuration cannot be saved in this profile because the configuration editor is unavailable.',
-      'Configure Qwen Image model, endpoint, timeout, and retry policy.': 'Configure Qwen Image model, endpoint, timeout, and retry policy.',
+      'Configure the image provider, model, endpoint, and retry policy.': 'Configure the image provider, model, endpoint, and retry policy.',
       'Open full image': 'Open full image',
       'Preview of {prompt}': 'Preview of {prompt}',
       'Request failed.': 'Request failed.',
@@ -89,12 +91,17 @@ window.__ModuleLoader__.load({
       'Save settings first to apply the new credential reference before changing its key.': 'Save settings first to apply the new credential reference before changing its key.',
       'Clearing affects every feature that uses {ref}.': 'Clearing affects every feature that uses {ref}.',
       'Enter a new key to replace the stored one': 'Enter a new key to replace the stored one',
-      'Enter your QwenCloud API key': 'Enter your QwenCloud API key',
+      'Enter the API key for this provider': 'Enter the API key for this provider',
+      'Provider': 'Provider',
+      'Model is required.': 'Model is required.',
+      'Suggested models: {models}': 'Suggested models: {models}',
+      '{provider} · {model}': '{provider} · {model}',
+      'Created with {provider}. Switch to that provider in settings to rerun or edit this entry.': 'Created with {provider}. Switch to that provider in settings to rerun or edit this entry.',
     }
 
     const ZH = {
       'Imaging': '图像',
-      'Qwen Image studio': 'Qwen Image 工作室',
+      'Image studio': '图像工作室',
       'Refresh': '刷新',
       'Loading…': '加载中…',
       'Refresh failed: {error}': '刷新失败：{error}',
@@ -128,7 +135,7 @@ window.__ModuleLoader__.load({
       'No images yet': '还没有图像',
       'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.': '在对话中使用 imaging_generate 或 imaging_edit，或从此画廊运行提示词。生成和编辑的图像会显示在这里。',
       'Imaging settings': '图像设置',
-      'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.': '配置 QwenCloud 端点、默认模型、超时和 HTTP 429 重试策略。保存并重新加载插件后生效。',
+      'Configure the image provider, endpoint, default model, and retry policy. Saving settings reloads the plugin; the API key is saved separately in DSH credentials.': '配置图像提供商、端点、默认模型以及重试策略。保存设置会重新加载插件；API 密钥单独保存在 DSH 凭据中。',
       'Base URL': '基础 URL',
       'Default model': '默认模型',
       'Credential reference': '凭据引用',
@@ -136,7 +143,7 @@ window.__ModuleLoader__.load({
       'Request timeout (ms)': '请求超时（毫秒）',
       '429 retry limit': 'HTTP 429 重试上限',
       'Base URL is required.': '必须填写基础 URL。',
-      'Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.': '凭据引用必须是有效的变量名，例如 QWENCLOUD_IMAGE_API_KEY。',
+      'Credential reference must be a valid variable name (letters, digits and underscores).': '凭据引用必须是有效的变量名（字母、数字和下划线）。',
       'Timeout must be an integer from 1000 to 3600000.': '超时必须是 1000 到 3600000 之间的整数。',
       '429 retry limit must be an integer from 0 to 5.': 'HTTP 429 重试上限必须是 0 到 5 之间的整数。',
       'Output directory must be an absolute path.': '输出目录必须是绝对路径。',
@@ -152,7 +159,7 @@ window.__ModuleLoader__.load({
       'Credentials are managed by DSH and are never stored or displayed here.': '凭据由 DSH 管理，此处不会存储或显示。',
       'History file: {path}': '历史文件：{path}',
       'Configuration cannot be saved in this profile because the configuration editor is unavailable.': '此 profile 的配置编辑器不可用，无法保存配置。',
-      'Configure Qwen Image model, endpoint, timeout, and retry policy.': '配置 Qwen Image 模型、端点、超时和重试策略。',
+      'Configure the image provider, model, endpoint, and retry policy.': '配置图像提供商、模型、端点和重试策略。',
       'Open full image': '打开完整图像',
       'Preview of {prompt}': '{prompt} 的预览',
       'Request failed.': '请求失败。',
@@ -173,7 +180,12 @@ window.__ModuleLoader__.load({
       'Save settings first to apply the new credential reference before changing its key.': '请先保存设置以应用新的凭据引用，然后再更改其密钥。',
       'Clearing affects every feature that uses {ref}.': '清除会影响所有使用 {ref} 的功能。',
       'Enter a new key to replace the stored one': '输入新密钥以替换已保存的密钥',
-      'Enter your QwenCloud API key': '输入你的 QwenCloud API 密钥',
+      'Enter the API key for this provider': '输入此提供商的 API 密钥',
+      'Provider': '提供商',
+      'Model is required.': '必须填写模型。',
+      'Suggested models: {models}': '建议模型：{models}',
+      '{provider} · {model}': '{provider} · {model}',
+      'Created with {provider}. Switch to that provider in settings to rerun or edit this entry.': '由此提供商创建：{provider}。请在设置中切换到该提供商，然后重新运行或编辑此记录。',
     }
 
     const CSS = `
@@ -265,7 +277,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit }) {
+    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit, currentProvider }) {
       const images = Array.isArray(entry.images) ? entry.images : []
       const first = images[0]
       const hasPreview = Boolean(first && first.exists && first.path)
@@ -273,9 +285,15 @@ window.__ModuleLoader__.load({
       const rerunBusy = busy === `rerun:${entry.id}`
       const editBusy = busy === `edit:${entry.id}`
       const missingSources = entry.kind === 'edit' && entry.sourceImagesExist === false
-      const canRerun = !busy && !missingSources
+      const entryProvider = typeof entry.provider === 'string' && entry.provider !== '' ? entry.provider : 'qwencloud'
+      const providerMismatch = Boolean(currentProvider && entryProvider !== currentProvider)
+      const providerName = entry.providerLabel ?? (entryProvider === 'openai' ? 'OpenAI Images' : 'QwenCloud Qwen Image 3.0')
+      const providerMismatchId = `dsh-imaging-provider-${String(entry.id).replace(/[^A-Za-z0-9_-]/g, '')}`
+      const canRerun = !busy && !missingSources && !providerMismatch
+      const canEdit = !busy && hasPreview && !providerMismatch
       const missingSourcesId = `dsh-imaging-missing-${String(entry.id).replace(/[^A-Za-z0-9_-]/g, '')}`
-      const metaParts = [entry.model, entry.size].filter(Boolean)
+      const describedBy = [missingSources ? missingSourcesId : null, providerMismatch ? providerMismatchId : null].filter(Boolean).join(' ') || undefined
+      const metaParts = [providerName, entry.model, entry.size].filter(Boolean)
       const referenceCount = Array.isArray(entry.sourceImages) ? entry.sourceImages.length : 0
       return h('article', { className: 'dsh-imaging-card' },
         h('div', { className: 'dsh-imaging-media' },
@@ -303,6 +321,9 @@ window.__ModuleLoader__.load({
           missingSources
             ? h('p', { id: missingSourcesId, className: 'dsh-imaging-meta' }, t('Reference image files are missing; this edit cannot be rerun.'))
             : null,
+          providerMismatch
+            ? h('p', { id: providerMismatchId, className: 'dsh-imaging-meta' }, t('Created with {provider}. Switch to that provider in settings to rerun or edit this entry.', { provider: providerName }))
+            : null,
           h('div', { className: 'dsh-imaging-actions' },
             h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: () => onCopy(entry.prompt ?? '') }, t('Copy prompt')),
             h('button', {
@@ -310,15 +331,17 @@ window.__ModuleLoader__.load({
               className: 'dsh-imaging-btn',
               disabled: Boolean(busy),
               'aria-disabled': !canRerun ? 'true' : undefined,
-              'aria-describedby': missingSources ? missingSourcesId : undefined,
+              'aria-describedby': describedBy,
               onClick: () => { if (canRerun) onRerun(entry) },
             }, rerunBusy ? t('Running…') : entry.kind === 'edit' ? t('Run edit again') : t('Generate again')),
             h('button', {
               type: 'button',
               className: 'dsh-imaging-btn',
               disabled: Boolean(busy) || !hasPreview,
+              'aria-disabled': providerMismatch ? 'true' : undefined,
+              'aria-describedby': providerMismatch ? providerMismatchId : undefined,
               'aria-expanded': editing,
-              onClick: () => editing ? onCancelEdit() : onStartEdit(entry),
+              onClick: () => { if (canEdit) { editing ? onCancelEdit() : onStartEdit(entry) } },
             }, t('Edit this image')),
           ),
           editing ? h('form', { className: 'dsh-imaging-edit-form', onSubmit: event => { event.preventDefault(); onEdit(entry) } },
@@ -429,7 +452,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dsh-imaging-head' },
             h('div', null,
               h('h1', null, t('Imaging')),
-              h('p', { className: 'dsh-imaging-sub' }, status ? t('{model} · {region}', { model: status.model, region: status.region }) : t('Qwen Image studio')),
+              h('p', { className: 'dsh-imaging-sub' }, status ? t('{provider} · {model}', { provider: status.providerLabel ?? status.provider, model: status.model }) : t('Image studio')),
             ),
             h('div', { className: 'dsh-imaging-spacer' }),
             h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: loading, onClick: () => { void load() } }, t('Refresh')),
@@ -462,6 +485,7 @@ window.__ModuleLoader__.load({
                       onStartEdit: item => { setEditingId(item.id); setEditPrompt(''); setNotice(null) },
                       onCancelEdit: () => { setEditingId(null); setEditPrompt('') },
                       onEdit: edit,
+                      currentProvider: status?.provider,
                     })),
                   ),
                   h('p', { className: 'dsh-imaging-foot' }, history.returned < history.total
@@ -492,9 +516,10 @@ window.__ModuleLoader__.load({
 
     function toDraft(config) {
       return {
+        provider: config.provider ?? DEFAULT_PROVIDER,
         baseURL: config.baseURL ?? '',
         model: config.model ?? MODELS[0],
-        apiKeyEnv: config.apiKeyEnv ?? 'QWENCLOUD_IMAGE_API_KEY',
+        apiKeyEnv: config.apiKeyEnv ?? DEFAULT_KEY_REF,
         outputDir: config.outputDir ?? '',
         timeoutMs: String(config.timeoutMs ?? 600000),
         rateLimitRetries: String(config.rateLimitRetries ?? 2),
@@ -515,6 +540,7 @@ window.__ModuleLoader__.load({
 
     function sameConfig(config, target) {
       return normalizeBaseForCompare(config.baseURL) === normalizeBaseForCompare(target.baseURL)
+        && String(config.provider ?? '') === String(target.provider ?? '')
         && String(config.model ?? '') === String(target.model ?? '')
         && String(config.apiKeyEnv ?? '').trim() === String(target.apiKeyEnv ?? '').trim()
         && Number(config.timeoutMs) === Number(target.timeoutMs)
@@ -524,9 +550,10 @@ window.__ModuleLoader__.load({
 
     function ImagingConfigPage({ call, view, t }) {
       const [draft, setDraft] = useState({
+        provider: DEFAULT_PROVIDER,
         baseURL: '',
         model: MODELS[0],
-        apiKeyEnv: 'QWENCLOUD_IMAGE_API_KEY',
+        apiKeyEnv: DEFAULT_KEY_REF,
         outputDir: '',
         timeoutMs: '600000',
         rateLimitRetries: '2',
@@ -597,8 +624,9 @@ window.__ModuleLoader__.load({
         const rateLimitRetries = Number(draft.rateLimitRetries)
         const outputDir = draft.outputDir.trim()
         if (!baseURL) return setNotice({ tone: 'error', text: t('Base URL is required.') })
+        if (!draft.model.trim()) return setNotice({ tone: 'error', text: t('Model is required.') })
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) {
-          return setNotice({ tone: 'error', text: t('Credential reference must be a valid variable name, for example QWENCLOUD_IMAGE_API_KEY.') })
+          return setNotice({ tone: 'error', text: t('Credential reference must be a valid variable name (letters, digits and underscores).') })
         }
         if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 3600000) {
           return setNotice({ tone: 'error', text: t('Timeout must be an integer from 1000 to 3600000.') })
@@ -613,6 +641,7 @@ window.__ModuleLoader__.load({
           return setNotice({ tone: 'error', text: t('Output directory must be an absolute path.') })
         }
         const payload = {
+          provider: draft.provider,
           baseURL,
           model: draft.model,
           apiKeyEnv,
@@ -704,18 +733,35 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const providers = meta && Array.isArray(meta.providers) ? meta.providers : []
+      const currentProvider = providers.find(provider => provider.id === draft.provider) ?? providers[0]
+      const changeProvider = (providerId) => {
+        const nextProvider = providers.find(provider => provider.id === providerId)
+        if (!nextProvider) return
+        setDraft(previous => ({
+          ...previous,
+          provider: nextProvider.id,
+          baseURL: nextProvider.defaultBaseURL,
+          model: nextProvider.defaultModel,
+          apiKeyEnv: nextProvider.defaultApiKeyEnv,
+        }))
+        setApiKey('')
+        setConfirmClearKey(false)
+        setNotice(null)
+      }
+
       const referenceChanged = Boolean(meta && draft.apiKeyEnv.trim() !== meta.config.apiKeyEnv)
       const keyEditable = Boolean(meta && meta.keyEditable !== false && !referenceChanged)
 
       if (view !== 'page') {
-        return h('span', null, t('Configure Qwen Image model, endpoint, timeout, and retry policy.'))
+        return h('span', null, t('Configure the image provider, model, endpoint, and retry policy.'))
       }
 
       return h('div', { className: 'dsh-imaging-config' },
         h('style', null, CSS),
         h('div', null,
           h('h2', { style: { margin: '0 0 6px', fontSize: '16px', fontWeight: 600 } }, t('Imaging settings')),
-          h('p', { className: 'dsh-imaging-help', style: { margin: 0 } }, t('Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.')),
+          h('p', { className: 'dsh-imaging-help', style: { margin: 0 } }, t('Configure the image provider, endpoint, default model, and retry policy. Saving settings reloads the plugin; the API key is saved separately in DSH credentials.')),
         ),
         notice ? h('div', { className: `dsh-imaging-banner ${notice.tone === 'error' ? 'is-error' : 'is-success'}`, role: 'status', 'aria-live': 'polite', style: { marginBottom: 0 } }, notice.text) : null,
         error ? h(ErrorBanner, { text: t('Could not load settings: {error}', { error }), onRetry: () => { void load() }, retryLabel: t('Reload') }) : null,
@@ -728,14 +774,25 @@ window.__ModuleLoader__.load({
                 : null,
               h('form', { className: 'dsh-imaging-config-grid', onSubmit: save },
                 h('label', { className: 'dsh-imaging-field is-wide' },
+                  h('span', { className: 'dsh-imaging-label' }, t('Provider')),
+                  h('select', { className: 'dsh-imaging-select', value: draft.provider, disabled: saving || meta.configEditable === false, onChange: event => changeProvider(event.target.value) },
+                    providers.map(provider => h('option', { key: provider.id, value: provider.id }, provider.displayName ?? provider.id)),
+                  ),
+                ),
+                h('label', { className: 'dsh-imaging-field is-wide' },
                   h('span', { className: 'dsh-imaging-label' }, t('Base URL')),
                   h('input', { className: 'dsh-imaging-input', type: 'url', value: draft.baseURL, disabled: saving || meta.configEditable === false, onChange: event => update('baseURL', event.target.value) }),
                 ),
                 h('label', { className: 'dsh-imaging-field' },
                   h('span', { className: 'dsh-imaging-label' }, t('Default model')),
-                  h('select', { className: 'dsh-imaging-select', value: draft.model, disabled: saving || meta.configEditable === false, onChange: event => update('model', event.target.value) },
-                    MODELS.map(model => h('option', { key: model, value: model }, model)),
-                  ),
+                  currentProvider && currentProvider.allowCustomModel
+                    ? h(React.Fragment, null,
+                      h('input', { className: 'dsh-imaging-input', type: 'text', value: draft.model, disabled: saving || meta.configEditable === false, onChange: event => update('model', event.target.value) }),
+                      h('span', { className: 'dsh-imaging-help' }, t('Suggested models: {models}', { models: (currentProvider.modelOptions ?? []).map(model => model.id).join(', ') })),
+                    )
+                    : h('select', { className: 'dsh-imaging-select', value: draft.model, disabled: saving || meta.configEditable === false, onChange: event => update('model', event.target.value) },
+                      (currentProvider?.modelOptions ?? []).map(model => h('option', { key: model.id, value: model.id }, model.label ?? model.id)),
+                    ),
                 ),
                 h('label', { className: 'dsh-imaging-field' },
                   h('span', { className: 'dsh-imaging-label' }, t('Credential reference')),
@@ -776,7 +833,7 @@ window.__ModuleLoader__.load({
                     type: 'password',
                     autoComplete: 'new-password',
                     value: apiKey,
-                    placeholder: meta.keyReady ? t('Enter a new key to replace the stored one') : t('Enter your QwenCloud API key'),
+                    placeholder: meta.keyReady ? t('Enter a new key to replace the stored one') : t('Enter the API key for this provider'),
                     disabled: keyBusy !== '' || !keyEditable,
                     onChange: event => { setApiKey(event.target.value); setNotice(null) },
                   }),

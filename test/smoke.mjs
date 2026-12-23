@@ -12,8 +12,10 @@ import {
   createImagingService,
   createTools,
   decodeImages,
+  endpointsFor,
   normalizeConfig,
   normalizeSize,
+  providerMetadata,
   readHistory,
   resolveApiKey,
   resolveReferenceImages,
@@ -42,6 +44,7 @@ assert.throws(() => normalizeSize('256x256'), /262144/)
 
 const defaults = normalizeConfig({})
 assert.equal(defaults.model, 'qwen-image-3.0')
+assert.equal(defaults.provider, 'qwencloud')
 assert.equal(defaults.apiKeyEnv, 'QWENCLOUD_IMAGE_API_KEY')
 assert.equal(defaults.timeoutMs, 600000)
 assert.equal(defaults.rateLimitRetries, 2)
@@ -50,6 +53,18 @@ assert.throws(() => normalizeConfig({ model: 'unknown' }), /model must be one of
 assert.throws(() => normalizeConfig({ timeoutMs: 10 }), /timeoutMs/)
 assert.throws(() => normalizeConfig({ rateLimitRetries: 6 }), /rateLimitRetries/)
 assert.throws(() => normalizeConfig({ baseURL: 'file:///tmp/api' }), /http or https/)
+assert.throws(() => normalizeConfig({ provider: 'missing-provider' }), /provider must be one of/)
+const openaiDefaults = normalizeConfig({ provider: 'openai' })
+assert.equal(openaiDefaults.provider, 'openai')
+assert.equal(openaiDefaults.baseURL, 'https://api.openai.com/v1')
+assert.equal(openaiDefaults.model, 'gpt-image-1')
+assert.equal(openaiDefaults.apiKeyEnv, 'OPENAI_API_KEY')
+assert.equal(normalizeConfig({ provider: 'openai', model: 'custom-image-model' }).model, 'custom-image-model')
+assert.deepEqual(providerMetadata().map(provider => provider.id), ['qwencloud', 'openai'])
+assert.equal(endpointsFor({ provider: 'qwencloud', baseURL: 'https://example.test/compatible-mode' }).edit, 'https://example.test/compatible-mode/v1/images/generations')
+assert.equal(endpointsFor({ provider: 'openai', baseURL: 'https://api.openai.com/v1' }).generate, 'https://api.openai.com/v1/images/generations')
+assert.equal(endpointsFor({ provider: 'openai', baseURL: 'https://api.openai.com' }).edit, 'https://api.openai.com/v1/images/edits')
+assert.equal(endpointsFor({ provider: 'openai', baseURL: 'https://gateway.test/v1/images/generations' }).edit, 'https://gateway.test/v1/images/edits')
 
 const body = buildImageRequest(
   {
@@ -93,6 +108,12 @@ assert.throws(() => buildEditRequest({ prompt: 'x', images: [] }), /1 to 3/)
 assert.throws(() => buildEditRequest({ prompt: 'x', images: ['a', 'b', 'c', 'd'] }), /1 to 3/)
 assert.throws(() => buildEditRequest({ prompt: 'x', images: [42] }), /non-empty path or URL/)
 assert.throws(() => buildEditRequest({ prompt: 'x', images: ['a.png'], promptExtendMode: 'direct' }), /only supported for text-to-image/)
+const openaiBody = buildImageRequest({ prompt: 'a cat', n: 2, size: '1024x1024' }, { provider: 'openai', model: 'gpt-image-1' })
+assert.deepEqual(openaiBody, { model: 'gpt-image-1', prompt: 'a cat', size: '1024x1024', n: 2 })
+assert.throws(() => buildImageRequest({ prompt: 'x', seed: 1 }, { provider: 'openai' }), /does not support these arguments: seed/)
+assert.throws(() => buildImageRequest({ prompt: 'x', negative: 'blur' }, { provider: 'openai' }), /does not support these arguments: negative/)
+const openaiEditBody = buildEditRequest({ prompt: 'make it blue', images: ['a.png'] }, { provider: 'openai', model: 'gpt-image-1' })
+assert.deepEqual(openaiEditBody, { model: 'gpt-image-1', prompt: 'make it blue', size: '1024x1024', n: 1 })
 
 assert.equal(sniffMediaType(PNG), 'image/png')
 assert.equal(sniffMediaType(Buffer.from([0xff, 0xd8, 0xff, 0x00])), 'image/jpeg')
@@ -446,9 +467,12 @@ try {
   const serviceStatus = await service.status()
   assert.equal(serviceStatus.configEditable, true)
   const settings = await service.settings()
+  assert.equal(settings.config.provider, 'qwencloud')
   assert.equal(settings.config.baseURL, baseURL)
   assert.equal(settings.config.outputDir, directory)
   assert.equal(settings.configEditable, true)
+  assert.deepEqual(settings.providers.map(provider => provider.id), ['qwencloud', 'openai'])
+  assert.equal(settings.providers.find(provider => provider.id === 'openai').defaultApiKeyEnv, 'OPENAI_API_KEY')
   assert.ok(!JSON.stringify(settings).includes(SECRET))
 
   const savedSettings = await service.saveSettings({
@@ -664,6 +688,176 @@ try {
   rmSync(directory, { recursive: true, force: true })
 }
 
+const openaiHome = mkdtempSync(join(tmpdir(), 'dsh-imaging-plugin-openai-home-'))
+const openaiOutput = mkdtempSync(join(tmpdir(), 'dsh-imaging-plugin-openai-output-'))
+const oldHomeForOpenAI = process.env.DSH_HOME
+process.env.DSH_HOME = openaiHome
+const openaiRequests = []
+const openaiServer = createServer(async (request, response) => {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  const body = Buffer.concat(chunks)
+  const entry = {
+    method: request.method,
+    url: request.url,
+    headers: request.headers,
+    contentType: request.headers['content-type'] ?? '',
+    body,
+  }
+  if (request.url === '/v1/images/generations') entry.json = JSON.parse(body.toString('utf8'))
+  openaiRequests.push(entry)
+  if (request.url === '/v1/images/generations' || request.url === '/v1/images/edits') {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ data: [{ b64_json: PNG.toString('base64') }], usage: {} }))
+  } else {
+    response.writeHead(404, { 'content-type': 'application/json' })
+    response.end('{}')
+  }
+})
+await new Promise(resolve => openaiServer.listen(0, '127.0.0.1', resolve))
+try {
+  const openaiBaseURL = `http://127.0.0.1:${openaiServer.address().port}/v1`
+  const ctx = {
+    effect(run) { return run() },
+    tools: { register() { return () => {} } },
+    get(service) {
+      if (service === 'credentials') {
+        return { resolve: async () => ({ value: 'sk-openai-test', source: 'test' }) }
+      }
+      if (service === 'attachments') {
+        return {
+          async saveImage(input) {
+            return {
+              attachmentId: `sha256:${input.name}`,
+              mediaType: input.mediaType,
+              bytes: input.data.byteLength,
+              width: 1,
+              height: 1,
+              name: input.name,
+            }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const tools = createTools(ctx, {
+    provider: 'openai',
+    baseURL: openaiBaseURL,
+    model: 'gpt-image-1',
+    apiKeyEnv: 'OPENAI_API_KEY',
+    outputDir: openaiOutput,
+  })
+  const generate = tools.find(tool => tool.name === 'imaging_generate')
+  const edit = tools.find(tool => tool.name === 'imaging_edit')
+  const historyTool = tools.find(tool => tool.name === 'imaging_history')
+  const statusTool = tools.find(tool => tool.name === 'imaging_status')
+  const modelsTool = tools.find(tool => tool.name === 'imaging_models')
+
+  assert.match(generate.description, /OpenAI Images/)
+  assert.match(generate.description, /billed by OpenAI/)
+  assert.equal(generate.parameters.properties.seed, undefined)
+  assert.equal(generate.parameters.properties.promptExtendMode, undefined)
+  assert.equal(edit.parameters.properties.seed, undefined)
+  assert.equal(generate.parameters.properties.model.enum, undefined)
+
+  const generated = await generate.execute(
+    { prompt: 'openai cat', n: 1, size: '1024x1024', name: 'openai-test' },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(openaiRequests.length, 1)
+  assert.equal(openaiRequests[0].url, '/v1/images/generations')
+  assert.equal(openaiRequests[0].headers.authorization, 'Bearer sk-openai-test')
+  assert.deepEqual(openaiRequests[0].json, {
+    model: 'gpt-image-1',
+    prompt: 'openai cat',
+    size: '1024x1024',
+    n: 1,
+  })
+  assert.equal(generated.provider, 'openai')
+  assert.equal(generated.providerLabel, 'OpenAI Images')
+  assert.equal(generated.images.length, 1)
+  assert.equal(existsSync(generated.images[0].path), true)
+
+  const manifest = join(openaiHome, 'imaging', 'manifest.jsonl')
+  const openaiRecord = JSON.parse(readFileSync(manifest, 'utf8').trim().split('\n').at(-1))
+  assert.equal(openaiRecord.provider, 'openai')
+  assert.equal(openaiRecord.providerLabel, 'OpenAI Images')
+
+  const edited = await edit.execute(
+    { prompt: 'make it blue', images: [generated.images[0].path], name: 'openai-edit' },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(openaiRequests.length, 2)
+  const editRequest = openaiRequests[1]
+  assert.equal(editRequest.url, '/v1/images/edits')
+  assert.match(editRequest.contentType, /^multipart\/form-data; boundary=/)
+  const multipartText = editRequest.body.toString('latin1')
+  assert.match(multipartText, /name="model"\r\n\r\ngpt-image-1/)
+  assert.match(multipartText, /name="prompt"\r\n\r\nmake it blue/)
+  assert.match(multipartText, /name="n"\r\n\r\n1/)
+  assert.match(multipartText, /name="size"\r\n\r\n1024x1024/)
+  assert.match(multipartText, /name="image"; filename="image\.png"/)
+  assert.ok(editRequest.body.includes(PNG))
+  assert.equal(edited.provider, 'openai')
+  assert.equal(edited.providerLabel, 'OpenAI Images')
+  assert.equal(edited.images.length, 1)
+  assert.equal(existsSync(edited.images[0].path), true)
+
+  const beforeRemote = openaiRequests.length
+  await assert.rejects(
+    edit.execute(
+      { prompt: 'remote edit', images: ['https://example.test/input.png'] },
+      { signal: new AbortController().signal },
+    ),
+    /requires local image files/,
+  )
+  assert.equal(openaiRequests.length, beforeRemote)
+  const unsupportedGif = join(openaiOutput, 'unsupported.gif')
+  writeFileSync(unsupportedGif, Buffer.from('GIF89a-test-data'))
+  await assert.rejects(
+    edit.execute(
+      { prompt: 'gif edit', images: [unsupportedGif] },
+      { signal: new AbortController().signal },
+    ),
+    /OpenAI Images accepts PNG, JPEG, WEBP/,
+  )
+  assert.equal(openaiRequests.length, beforeRemote)
+
+  const status = await statusTool.execute({}, { signal: new AbortController().signal })
+  assert.equal(status.provider, 'openai')
+  assert.equal(status.providerLabel, 'OpenAI Images')
+  assert.equal(status.endpoint, `${openaiBaseURL}/images/generations`)
+  assert.equal(status.editEndpoint, `${openaiBaseURL}/images/edits`)
+  assert.equal(status.capabilities.seed, false)
+  assert.equal(status.apiKeyEnv, 'OPENAI_API_KEY')
+  assert.equal(status.region, null)
+  assert.ok(status.modelSuggestions.some(model => model.id === 'gpt-image-1'))
+  assert.equal(status.supportedModels, undefined)
+  const modelList = await modelsTool.execute({}, { signal: new AbortController().signal })
+  assert.equal(modelList.provider, 'openai')
+  assert.equal(modelList.allowCustomModel, true)
+  assert.ok(modelList.models.some(model => model.id === 'gpt-image-1'))
+
+  const listed = await historyTool.execute({ limit: 10 }, { signal: new AbortController().signal })
+  assert.equal(listed.total, 2)
+  assert.equal(listed.entries[0].provider, 'openai')
+  assert.equal(listed.entries[0].providerLabel, 'OpenAI Images')
+
+  const qwenService = createImagingService(ctx, {
+    baseURL: 'http://127.0.0.1:9/compatible-mode',
+    apiKeyEnv: 'QWENCLOUD_IMAGE_API_KEY',
+    outputDir: openaiOutput,
+  })
+  await assert.rejects(qwenService.rerunHistory(generated.historyId), /created with provider "openai"/)
+} finally {
+  await new Promise(resolve => openaiServer.close(resolve))
+  if (oldHomeForOpenAI === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = oldHomeForOpenAI
+  rmSync(openaiHome, { recursive: true, force: true })
+  rmSync(openaiOutput, { recursive: true, force: true })
+}
+
 const errorServer = createServer(async (request, response) => {
   const chunks = []
   for await (const chunk of request) chunks.push(chunk)
@@ -708,7 +902,7 @@ try {
     error => {
       assert.match(error.message, /HTTP 401/)
       assert.match(error.message, /invalid api key/)
-      assert.match(error.message, /QWENCLOUD_IMAGE_API_KEY contains a valid QwenCloud key/)
+      assert.match(error.message, /QWENCLOUD_IMAGE_API_KEY contains a valid QwenCloud API key/)
       assert.ok(!error.message.includes(SECRET))
       return true
     },

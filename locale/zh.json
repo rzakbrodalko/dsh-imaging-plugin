@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "图像生成与编辑",
-    "description": "通过 QwenCloud Qwen Image 3.0 在对话中生成和编辑图像。提供五个 imaging_* 工具、位于侧边栏的图像画廊（可预览结果、复制提示词、再次生成和编辑已保存图像），以及插件页面上的设置表单。结果默认保存到 $DSH_HOME/imaging，记录在本地清单中；当附件存储可用时，会在对话中内联显示。设置表单可修改端点、模型、凭据引用、输出目录、超时和 HTTP 429 重试次数，并提供仅写入的 API 密钥输入框，密钥保存在 DSH 凭据库中。需要法兰克福区域的 QwenCloud 按量付费 API 密钥；默认使用 QWENCLOUD_IMAGE_API_KEY。"
+    "description": "通过可插拔的图像提供商在对话中生成和编辑图像：QwenCloud Qwen Image 3.0 与 OpenAI Images（也支持兼容 OpenAI 的 base URL）。提供五个 imaging_* 工具、图像侧边栏画廊，以及插件页面上的设置表单，可配置提供商、端点、默认模型、凭据引用、输出目录、超时、HTTP 429 重试次数和仅写入的 DSH 凭据 API 密钥。结果默认保存到 $DSH_HOME/imaging，记录在本地清单中，并在附件存储可用时以内联方式显示。QwenCloud 需要法兰克福区域的密钥和 Global 范围；OpenAI 需要其自己的 API 密钥。各提供商的支持能力决定可用的参数和编辑方式。"
   }
 }
