@@ -1,0 +1,829 @@
+window.__ModuleLoader__.load({
+  id: 'dsh-imaging-plugin',
+  factory(require) {
+    const React = require('react')
+    const h = React.createElement
+    const { useCallback, useEffect, useState } = React
+
+    const NS = 'dsh-imaging'
+    const MODELS = ['qwen-image-3.0', 'qwen-image-3.0-pro']
+
+    const EN = {
+      'Imaging': 'Imaging',
+      'Qwen Image studio': 'Qwen Image studio',
+      'Refresh': 'Refresh',
+      'Loading…': 'Loading…',
+      'Refresh failed: {error}': 'Refresh failed: {error}',
+      'Refresh failed.': 'Refresh failed.',
+      '{model} · {region}': '{model} · {region}',
+      'No API key found under {ref}. Configure it in DSH credentials, or change the reference in the plugin settings.': 'No API key found under {ref}. Configure it in DSH credentials, or change the reference in the plugin settings.',
+      'Generated': 'Generated',
+      'Edited': 'Edited',
+      'Copy prompt': 'Copy prompt',
+      'Prompt copied.': 'Prompt copied.',
+      'Could not copy prompt: {error}': 'Could not copy prompt: {error}',
+      'Generate again': 'Generate again',
+      'Run edit again': 'Run edit again',
+      'Running…': 'Running…',
+      'Edit this image': 'Edit this image',
+      'Cancel': 'Cancel',
+      'Describe how to change this image…': 'Describe how to change this image…',
+      'Generate edit': 'Generate edit',
+      'Generating edit…': 'Generating edit…',
+      'Enter an editing instruction.': 'Enter an editing instruction.',
+      'Image generated again.': 'Image generated again.',
+      'Edit ran again.': 'Edit ran again.',
+      'Edit created.': 'Edit created.',
+      'Uses {model} at {size}.': 'Uses {model} at {size}.',
+      'No local preview': 'No local preview',
+      'Image no longer exists on disk.': 'Image no longer exists on disk.',
+      'Reference images: {count}': 'Reference images: {count}',
+      'Reference image files are missing; this edit cannot be rerun.': 'Reference image files are missing; this edit cannot be rerun.',
+      'Showing latest {shown} of {total} records.': 'Showing latest {shown} of {total} records.',
+      '{count} history records': '{count} history records',
+      'No images yet': 'No images yet',
+      'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.': 'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.',
+      'Imaging settings': 'Imaging settings',
+      'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.': 'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.',
+      'Base URL': 'Base URL',
+      'Default model': 'Default model',
+      'Credential reference': 'Credential reference',
+      'Output directory': 'Output directory',
+      'Request timeout (ms)': 'Request timeout (ms)',
+      '429 retry limit': '429 retry limit',
+      'Base URL is required.': 'Base URL is required.',
+      'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.': 'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.',
+      'Timeout must be an integer from 1000 to 3600000.': 'Timeout must be an integer from 1000 to 3600000.',
+      '429 retry limit must be an integer from 0 to 5.': '429 retry limit must be an integer from 0 to 5.',
+      'Output directory must be an absolute path.': 'Output directory must be an absolute path.',
+      'Save settings': 'Save settings',
+      'Saving…': 'Saving…',
+      'Reload': 'Reload',
+      'Settings saved. The plugin was reloaded.': 'Settings saved. The plugin was reloaded.',
+      'Settings were sent, but reload confirmation failed. Reload the page or check the plugin configuration.': 'Settings were sent, but reload confirmation failed. Reload the page or check the plugin configuration.',
+      'Could not save settings: {error}': 'Could not save settings: {error}',
+      'Could not load settings: {error}': 'Could not load settings: {error}',
+      'Credential available under {ref}.': 'Credential available under {ref}.',
+      'Credential missing under {ref}. Add it in DSH credentials before generating images.': 'Credential missing under {ref}. Add it in DSH credentials before generating images.',
+      'Credentials are managed by DSH and are never stored or displayed here.': 'Credentials are managed by DSH and are never stored or displayed here.',
+      'History file: {path}': 'History file: {path}',
+      'Configuration cannot be saved in this profile because the configuration editor is unavailable.': 'Configuration cannot be saved in this profile because the configuration editor is unavailable.',
+      'Configure Qwen Image model, endpoint, timeout, and retry policy.': 'Configure Qwen Image model, endpoint, timeout, and retry policy.',
+      'Open full image': 'Open full image',
+      'Preview of {prompt}': 'Preview of {prompt}',
+      'Request failed.': 'Request failed.',
+      'Request failed ({status}).': 'Request failed ({status}).',
+    }
+
+    const PL = {
+      'Imaging': 'Obrazy',
+      'Qwen Image studio': 'Studio obrazów Qwen Image',
+      'Refresh': 'Odśwież',
+      'Loading…': 'Ładowanie…',
+      'Refresh failed: {error}': 'Nie udało się odświeżyć: {error}',
+      'Refresh failed.': 'Nie udało się odświeżyć.',
+      '{model} · {region}': '{model} · {region}',
+      'No API key found under {ref}. Configure it in DSH credentials, or change the reference in the plugin settings.': 'Brak klucza API pod referencją {ref}. Skonfiguruj go w poświadczeniach DSH albo zmień referencję w ustawieniach pluginu.',
+      'Generated': 'Wygenerowano',
+      'Edited': 'Edytowano',
+      'Copy prompt': 'Kopiuj prompt',
+      'Prompt copied.': 'Skopiowano prompt.',
+      'Could not copy prompt: {error}': 'Nie udało się skopiować promptu: {error}',
+      'Generate again': 'Wygeneruj ponownie',
+      'Run edit again': 'Powtórz edycję',
+      'Running…': 'Trwa…',
+      'Edit this image': 'Edytuj ten obraz',
+      'Cancel': 'Anuluj',
+      'Describe how to change this image…': 'Opisz, jak zmienić ten obraz…',
+      'Generate edit': 'Wygeneruj edycję',
+      'Generating edit…': 'Generowanie edycji…',
+      'Enter an editing instruction.': 'Wpisz instrukcję edycji.',
+      'Image generated again.': 'Obraz wygenerowano ponownie.',
+      'Edit ran again.': 'Edycję uruchomiono ponownie.',
+      'Edit created.': 'Utworzono edycję.',
+      'Uses {model} at {size}.': 'Używa {model} w rozmiarze {size}.',
+      'No local preview': 'Brak lokalnego podglądu',
+      'Image no longer exists on disk.': 'Plik obrazu nie istnieje już na dysku.',
+      'Reference images: {count}': 'Obrazy referencyjne: {count}',
+      'Reference image files are missing; this edit cannot be rerun.': 'Brakuje plików obrazów referencyjnych; tej edycji nie można powtórzyć.',
+      'Showing latest {shown} of {total} records.': 'Wyświetlono najnowsze {shown} z {total} wpisów.',
+      '{count} history records': 'Liczba wpisów historii: {count}',
+      'No images yet': 'Brak obrazów',
+      'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.': 'Użyj imaging_generate lub imaging_edit w rozmowie albo uruchom prompt z tej galerii. Wygenerowane i edytowane obrazy pojawią się tutaj.',
+      'Imaging settings': 'Ustawienia obrazów',
+      'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.': 'Skonfiguruj endpoint QwenCloud, model domyślny, limit czasu i ponawianie HTTP 429. Zmiany działają po zapisaniu i przeładowaniu pluginu.',
+      'Base URL': 'Adres bazowy',
+      'Default model': 'Model domyślny',
+      'Credential reference': 'Referencja poświadczenia',
+      'Output directory': 'Katalog wyników',
+      'Request timeout (ms)': 'Limit czasu żądania (ms)',
+      '429 retry limit': 'Limit ponowień HTTP 429',
+      'Base URL is required.': 'Adres bazowy jest wymagany.',
+      'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.': 'Referencja poświadczenia musi być poprawną nazwą zmiennej, na przykład QWENCLOUD_API_KEY.',
+      'Timeout must be an integer from 1000 to 3600000.': 'Limit czasu musi być liczbą całkowitą od 1000 do 3600000.',
+      '429 retry limit must be an integer from 0 to 5.': 'Limit ponowień HTTP 429 musi być liczbą całkowitą od 0 do 5.',
+      'Output directory must be an absolute path.': 'Katalog wyników musi być ścieżką bezwzględną.',
+      'Save settings': 'Zapisz ustawienia',
+      'Saving…': 'Zapisywanie…',
+      'Reload': 'Odśwież',
+      'Settings saved. The plugin was reloaded.': 'Zapisano ustawienia. Plugin został przeładowany.',
+      'Settings were sent, but reload confirmation failed. Reload the page or check the plugin configuration.': 'Ustawienia zostały wysłane, ale nie udało się potwierdzić przeładowania pluginu. Odśwież stronę lub sprawdź konfigurację pluginu.',
+      'Could not save settings: {error}': 'Nie udało się zapisać ustawień: {error}',
+      'Could not load settings: {error}': 'Nie udało się wczytać ustawień: {error}',
+      'Credential available under {ref}.': 'Poświadczenie jest dostępne pod referencją {ref}.',
+      'Credential missing under {ref}. Add it in DSH credentials before generating images.': 'Brak poświadczenia pod referencją {ref}. Dodaj je w poświadczeniach DSH przed generowaniem obrazów.',
+      'Credentials are managed by DSH and are never stored or displayed here.': 'Poświadczeniami zarządza DSH; nie są tu przechowywane ani wyświetlane.',
+      'History file: {path}': 'Plik historii: {path}',
+      'Configuration cannot be saved in this profile because the configuration editor is unavailable.': 'Nie można zapisać konfiguracji w tym profilu, ponieważ edytor konfiguracji jest niedostępny.',
+      'Configure Qwen Image model, endpoint, timeout, and retry policy.': 'Skonfiguruj model Qwen Image, endpoint, limit czasu i ponawianie żądań.',
+      'Open full image': 'Otwórz pełny obraz',
+      'Preview of {prompt}': 'Podgląd: {prompt}',
+      'Request failed.': 'Żądanie nie powiodło się.',
+      'Request failed ({status}).': 'Żądanie nie powiodło się ({status}).',
+    }
+
+    const ZH = {
+      'Imaging': '图像',
+      'Qwen Image studio': 'Qwen Image 工作室',
+      'Refresh': '刷新',
+      'Loading…': '加载中…',
+      'Refresh failed: {error}': '刷新失败：{error}',
+      'Refresh failed.': '刷新失败。',
+      '{model} · {region}': '{model} · {region}',
+      'No API key found under {ref}. Configure it in DSH credentials, or change the reference in the plugin settings.': '未在 {ref} 下找到 API 密钥。请在 DSH 凭据中配置，或在插件设置中更改引用名称。',
+      'Generated': '已生成',
+      'Edited': '已编辑',
+      'Copy prompt': '复制提示词',
+      'Prompt copied.': '已复制提示词。',
+      'Could not copy prompt: {error}': '无法复制提示词：{error}',
+      'Generate again': '再次生成',
+      'Run edit again': '再次运行编辑',
+      'Running…': '运行中…',
+      'Edit this image': '编辑此图像',
+      'Cancel': '取消',
+      'Describe how to change this image…': '描述如何修改这张图像…',
+      'Generate edit': '生成编辑',
+      'Generating edit…': '正在生成编辑…',
+      'Enter an editing instruction.': '请输入编辑指令。',
+      'Image generated again.': '已再次生成图像。',
+      'Edit ran again.': '已再次运行编辑。',
+      'Edit created.': '已创建编辑结果。',
+      'Uses {model} at {size}.': '使用 {model}，尺寸 {size}。',
+      'No local preview': '没有本地预览',
+      'Image no longer exists on disk.': '图像文件已不在磁盘上。',
+      'Reference images: {count}': '参考图像：{count}',
+      'Reference image files are missing; this edit cannot be rerun.': '参考图像文件缺失，无法重新运行此编辑。',
+      'Showing latest {shown} of {total} records.': '显示最近 {shown} 条，共 {total} 条记录。',
+      '{count} history records': '历史记录数：{count}',
+      'No images yet': '还没有图像',
+      'Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.': '在对话中使用 imaging_generate 或 imaging_edit，或从此画廊运行提示词。生成和编辑的图像会显示在这里。',
+      'Imaging settings': '图像设置',
+      'Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.': '配置 QwenCloud 端点、默认模型、超时和 HTTP 429 重试策略。保存并重新加载插件后生效。',
+      'Base URL': '基础 URL',
+      'Default model': '默认模型',
+      'Credential reference': '凭据引用',
+      'Output directory': '输出目录',
+      'Request timeout (ms)': '请求超时（毫秒）',
+      '429 retry limit': 'HTTP 429 重试上限',
+      'Base URL is required.': '必须填写基础 URL。',
+      'Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.': '凭据引用必须是有效的变量名，例如 QWENCLOUD_API_KEY。',
+      'Timeout must be an integer from 1000 to 3600000.': '超时必须是 1000 到 3600000 之间的整数。',
+      '429 retry limit must be an integer from 0 to 5.': 'HTTP 429 重试上限必须是 0 到 5 之间的整数。',
+      'Output directory must be an absolute path.': '输出目录必须是绝对路径。',
+      'Save settings': '保存设置',
+      'Saving…': '正在保存…',
+      'Reload': '重新加载',
+      'Settings saved. The plugin was reloaded.': '设置已保存，插件已重新加载。',
+      'Settings were sent, but reload confirmation failed. Reload the page or check the plugin configuration.': '设置已发送，但无法确认插件重新加载。请刷新页面或检查插件配置。',
+      'Could not save settings: {error}': '无法保存设置：{error}',
+      'Could not load settings: {error}': '无法加载设置：{error}',
+      'Credential available under {ref}.': '{ref} 下存在可用凭据。',
+      'Credential missing under {ref}. Add it in DSH credentials before generating images.': '{ref} 下缺少凭据。生成图像前请在 DSH 凭据中添加。',
+      'Credentials are managed by DSH and are never stored or displayed here.': '凭据由 DSH 管理，此处不会存储或显示。',
+      'History file: {path}': '历史文件：{path}',
+      'Configuration cannot be saved in this profile because the configuration editor is unavailable.': '此 profile 的配置编辑器不可用，无法保存配置。',
+      'Configure Qwen Image model, endpoint, timeout, and retry policy.': '配置 Qwen Image 模型、端点、超时和重试策略。',
+      'Open full image': '打开完整图像',
+      'Preview of {prompt}': '{prompt} 的预览',
+      'Request failed.': '请求失败。',
+      'Request failed ({status}).': '请求失败（{status}）。',
+    }
+
+    const CSS = `
+.dsh-imaging-root{flex:1;min-height:0;overflow:auto;padding:18px clamp(20px,4vw,44px) 40px;color:var(--dsw-alias-label-primary);box-sizing:border-box}
+.dsh-imaging-wrap{max-width:1100px;margin:0 auto}
+.dsh-imaging-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
+.dsh-imaging-head h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.dsh-imaging-sub{margin:4px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.dsh-imaging-spacer{flex:1}
+.dsh-imaging-btn{appearance:none;height:30px;padding:0 11px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
+.dsh-imaging-btn:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,var(--dsw-alias-border-l2))}
+.dsh-imaging-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-btn:disabled{opacity:.5;cursor:default}
+.dsh-imaging-btn[aria-disabled="true"]{opacity:.5;cursor:default}
+.dsh-imaging-btn[aria-disabled="true"]:hover{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l2)}
+.dsh-imaging-btn.is-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
+.dsh-imaging-btn.is-primary:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 78%,#000);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 78%,#000)}
+.dsh-imaging-banner{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13px;line-height:1.5}
+.dsh-imaging-banner.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,var(--dsw-alias-bg-layer-1))}
+.dsh-imaging-banner.is-success{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-success-primary)}
+.dsh-imaging-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.dsh-imaging-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.dsh-imaging-media{position:relative;aspect-ratio:1/1;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:12px;overflow:hidden;text-align:center;padding:10px;box-sizing:border-box}
+.dsh-imaging-media a{display:block;width:100%;height:100%}
+.dsh-imaging-media img{display:block;width:100%;height:100%;object-fit:cover}
+.dsh-imaging-count{position:absolute;right:8px;bottom:8px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 85%,transparent);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:2px 8px;font-size:11px}
+.dsh-imaging-card-body{padding:12px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.dsh-imaging-card-top{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary)}
+.dsh-imaging-kind{border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:2px 8px;color:var(--dsw-alias-label-primary);font-size:11px}
+.dsh-imaging-date{margin-left:auto;white-space:nowrap}
+.dsh-imaging-prompt{margin:0;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.dsh-imaging-meta{margin:0;font-size:11px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dsh-imaging-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.dsh-imaging-edit-form{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
+.dsh-imaging-textarea{width:100%;min-height:76px;resize:vertical;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.45;padding:8px 10px;box-sizing:border-box}
+.dsh-imaging-textarea:focus,.dsh-imaging-input:focus,.dsh-imaging-select:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.dsh-imaging-empty{border:1px dashed var(--dsw-alias-border-l2);border-radius:14px;padding:28px 22px;background:var(--dsw-alias-bg-layer-1);max-width:620px}
+.dsh-imaging-empty h2{margin:0 0 8px;font-size:16px;font-weight:500}
+.dsh-imaging-empty p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.55}
+.dsh-imaging-foot{margin-top:16px;color:var(--dsw-alias-label-secondary);font-size:12px}
+.dsh-imaging-config{display:flex;flex-direction:column;gap:14px;font-size:13px;max-width:900px}
+.dsh-imaging-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+@media (max-width:720px){.dsh-imaging-config-grid{grid-template-columns:1fr}.dsh-imaging-head{flex-wrap:wrap}}
+.dsh-imaging-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dsh-imaging-field.is-wide{grid-column:1/-1}
+.dsh-imaging-label{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.dsh-imaging-input,.dsh-imaging-select{height:32px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;padding:0 10px;box-sizing:border-box;width:100%}
+.dsh-imaging-help{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45;overflow-wrap:anywhere}
+.dsh-imaging-config-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dsh-imaging-state{display:flex;gap:8px;align-items:baseline;font-size:13px}
+.dsh-imaging-dot{width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-success-primary);display:inline-block;flex:0 0 auto}
+.dsh-imaging-dot.is-missing{background:var(--dsw-alias-state-error-primary)}
+.dsh-imaging-inset{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:12px;display:flex;flex-direction:column;gap:8px}
+`
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms))
+    }
+
+    function errorText(error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+
+    function formatDate(value) {
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return String(value ?? '')
+      try {
+        return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+      } catch {
+        return date.toLocaleString()
+      }
+    }
+
+    async function copyText(text) {
+      if (!globalThis.navigator || !globalThis.navigator.clipboard || typeof globalThis.navigator.clipboard.writeText !== 'function') {
+        throw new Error('Clipboard is unavailable')
+      }
+      await globalThis.navigator.clipboard.writeText(text)
+    }
+
+    function imageUrl(entryId, index, preview = false) {
+      return `imaging-rpc/image?id=${encodeURIComponent(entryId)}&index=${index}${preview ? '&preview=1' : ''}`
+    }
+
+    function ErrorBanner({ text, onRetry, retryLabel }) {
+      return h('div', { className: 'dsh-imaging-banner is-error', role: 'alert' },
+        h('span', null, text),
+        onRetry ? h('button', { type: 'button', className: 'dsh-imaging-btn', style: { marginLeft: '10px' }, onClick: onRetry }, retryLabel) : null,
+      )
+    }
+
+    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit }) {
+      const images = Array.isArray(entry.images) ? entry.images : []
+      const first = images[0]
+      const hasPreview = Boolean(first && first.exists && first.path)
+      const editing = editingId === entry.id
+      const rerunBusy = busy === `rerun:${entry.id}`
+      const editBusy = busy === `edit:${entry.id}`
+      const missingSources = entry.kind === 'edit' && entry.sourceImagesExist === false
+      const canRerun = !busy && !missingSources
+      const missingSourcesId = `dsh-imaging-missing-${String(entry.id).replace(/[^A-Za-z0-9_-]/g, '')}`
+      const metaParts = [entry.model, entry.size].filter(Boolean)
+      const referenceCount = Array.isArray(entry.sourceImages) ? entry.sourceImages.length : 0
+      return h('article', { className: 'dsh-imaging-card' },
+        h('div', { className: 'dsh-imaging-media' },
+          hasPreview
+            ? h('a', { href: imageUrl(entry.id, 0), target: '_blank', rel: 'noopener noreferrer', title: t('Open full image') },
+              h('img', {
+                src: imageUrl(entry.id, 0, true),
+                alt: t('Preview of {prompt}', { prompt: String(entry.prompt ?? '').slice(0, 120) }),
+                loading: 'lazy',
+                decoding: 'async',
+              }))
+            : h('span', null, entry.images && entry.images[0] && entry.images[0].exists === false ? t('Image no longer exists on disk.') : t('No local preview')),
+          images.length > 1 ? h('span', { className: 'dsh-imaging-count' }, `${images.length}×`) : null,
+        ),
+        h('div', { className: 'dsh-imaging-card-body' },
+          h('div', { className: 'dsh-imaging-card-top' },
+            h('span', { className: 'dsh-imaging-kind' }, entry.kind === 'edit' ? t('Edited') : t('Generated')),
+            h('span', { className: 'dsh-imaging-date', title: entry.createdAt ?? '' }, formatDate(entry.createdAt)),
+          ),
+          h('p', { className: 'dsh-imaging-prompt', title: entry.prompt ?? '' }, entry.prompt ?? ''),
+          metaParts.length > 0 ? h('p', { className: 'dsh-imaging-meta' }, metaParts.join(' · ')) : null,
+          entry.kind === 'edit' && referenceCount > 0
+            ? h('p', { className: 'dsh-imaging-meta' }, t('Reference images: {count}', { count: referenceCount }))
+            : null,
+          missingSources
+            ? h('p', { id: missingSourcesId, className: 'dsh-imaging-meta' }, t('Reference image files are missing; this edit cannot be rerun.'))
+            : null,
+          h('div', { className: 'dsh-imaging-actions' },
+            h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: () => onCopy(entry.prompt ?? '') }, t('Copy prompt')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-imaging-btn',
+              disabled: Boolean(busy),
+              'aria-disabled': !canRerun ? 'true' : undefined,
+              'aria-describedby': missingSources ? missingSourcesId : undefined,
+              onClick: () => { if (canRerun) onRerun(entry) },
+            }, rerunBusy ? t('Running…') : entry.kind === 'edit' ? t('Run edit again') : t('Generate again')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-imaging-btn',
+              disabled: Boolean(busy) || !hasPreview,
+              'aria-expanded': editing,
+              onClick: () => editing ? onCancelEdit() : onStartEdit(entry),
+            }, t('Edit this image')),
+          ),
+          editing ? h('form', { className: 'dsh-imaging-edit-form', onSubmit: event => { event.preventDefault(); onEdit(entry) } },
+            h('label', { className: 'dsh-imaging-field' },
+              h('span', { className: 'dsh-imaging-label' }, t('Describe how to change this image…')),
+              h('textarea', {
+                className: 'dsh-imaging-textarea',
+                value: editPrompt,
+                placeholder: t('Describe how to change this image…'),
+                'aria-label': t('Describe how to change this image…'),
+                disabled: Boolean(busy),
+                onChange: event => setEditPrompt(event.target.value),
+              }),
+            ),
+            h('p', { className: 'dsh-imaging-meta' }, t('Uses {model} at {size}.', { model: entry.model ?? '', size: entry.size ?? '' })),
+            h('div', { className: 'dsh-imaging-actions' },
+              h('button', { type: 'submit', className: 'dsh-imaging-btn is-primary', disabled: Boolean(busy) || editPrompt.trim() === '' }, editBusy ? t('Generating edit…') : t('Generate edit')),
+              h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: onCancelEdit }, t('Cancel')),
+            ),
+          ) : null,
+        ),
+      )
+    }
+
+    function ImagingPanel({ call, t }) {
+      const [status, setStatus] = useState(null)
+      const [history, setHistory] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [error, setError] = useState('')
+      const [notice, setNotice] = useState(null)
+      const [busy, setBusy] = useState('')
+      const [editingId, setEditingId] = useState(null)
+      const [editPrompt, setEditPrompt] = useState('')
+
+      const load = useCallback(async (quiet = false) => {
+        if (!quiet) setLoading(true)
+        try {
+          const [nextStatus, nextHistory] = await Promise.all([
+            call('status'),
+            call('history/list', { limit: 20 }),
+          ])
+          setStatus(nextStatus)
+          setHistory(nextHistory)
+          setError('')
+        } catch (err) {
+          setError(errorText(err))
+        } finally {
+          if (!quiet) setLoading(false)
+        }
+      }, [call])
+
+      useEffect(() => {
+        void load()
+        const onFocus = () => { void load(true) }
+        window.addEventListener('focus', onFocus)
+        return () => window.removeEventListener('focus', onFocus)
+      }, [load])
+
+      const copyPrompt = async (prompt) => {
+        try {
+          await copyText(prompt)
+          setNotice({ tone: 'success', text: t('Prompt copied.') })
+        } catch (err) {
+          setNotice({ tone: 'error', text: t('Could not copy prompt: {error}', { error: errorText(err) }) })
+        }
+      }
+
+      const runAction = async (key, action, successText) => {
+        setBusy(key)
+        setNotice(null)
+        try {
+          const value = await action()
+          setNotice({ tone: 'success', text: successText })
+          await load(true)
+          return { ok: true, value }
+        } catch (err) {
+          setNotice({ tone: 'error', text: errorText(err) })
+          return { ok: false }
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const rerun = async (entry) => {
+        const message = entry.kind === 'edit' ? t('Edit ran again.') : t('Image generated again.')
+        await runAction(`rerun:${entry.id}`, () => call('history/rerun', { entryId: entry.id }), message)
+      }
+
+      const edit = async (entry) => {
+        if (editPrompt.trim() === '') {
+          setNotice({ tone: 'error', text: t('Enter an editing instruction.') })
+          return
+        }
+        const result = await runAction(
+          `edit:${entry.id}`,
+          () => call('history/edit', { entryId: entry.id, imageIndex: 0, prompt: editPrompt.trim() }),
+          t('Edit created.'),
+        )
+        if (result.ok) {
+          setEditingId(null)
+          setEditPrompt('')
+        }
+      }
+
+      return h('div', { className: 'dsh-imaging-root' },
+        h('style', null, CSS),
+        h('div', { className: 'dsh-imaging-wrap' },
+          h('div', { className: 'dsh-imaging-head' },
+            h('div', null,
+              h('h1', null, t('Imaging')),
+              h('p', { className: 'dsh-imaging-sub' }, status ? t('{model} · {region}', { model: status.model, region: status.region }) : t('Qwen Image studio')),
+            ),
+            h('div', { className: 'dsh-imaging-spacer' }),
+            h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: loading, onClick: () => { void load() } }, t('Refresh')),
+          ),
+          status && !status.keyReady
+            ? h('div', { className: 'dsh-imaging-banner is-error', role: 'status' }, t('No API key found under {ref}. Configure it in DSH credentials, or change the reference in the plugin settings.', { ref: status.apiKeyEnv }))
+            : null,
+          notice ? h('div', { className: `dsh-imaging-banner ${notice.tone === 'error' ? 'is-error' : 'is-success'}`, role: 'status', 'aria-live': 'polite' }, notice.text) : null,
+          error ? h(ErrorBanner, { text: t('Refresh failed: {error}', { error }), onRetry: () => { void load() }, retryLabel: t('Refresh') }) : null,
+          loading && !history
+            ? h('p', { className: 'dsh-imaging-help' }, t('Loading…'))
+            : history && history.entries.length === 0
+              ? h('div', { className: 'dsh-imaging-empty' },
+                h('h2', null, t('No images yet')),
+                h('p', null, t('Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.')),
+              )
+              : history
+                ? h(React.Fragment, null,
+                  h('div', { className: 'dsh-imaging-grid' },
+                    history.entries.map(entry => h(HistoryCard, {
+                      key: entry.id,
+                      entry,
+                      t,
+                      busy,
+                      editingId,
+                      editPrompt,
+                      setEditPrompt,
+                      onCopy: copyPrompt,
+                      onRerun: rerun,
+                      onStartEdit: item => { setEditingId(item.id); setEditPrompt(''); setNotice(null) },
+                      onCancelEdit: () => { setEditingId(null); setEditPrompt('') },
+                      onEdit: edit,
+                    })),
+                  ),
+                  h('p', { className: 'dsh-imaging-foot' }, history.returned < history.total
+                    ? t('Showing latest {shown} of {total} records.', { shown: history.returned, total: history.total })
+                    : t('{count} history records', { count: history.total })),
+                )
+                : null,
+        ),
+      )
+    }
+
+    function ImagingIcon(props) {
+      const size = props && typeof props.size === 'number' ? props.size : 20
+      return h('svg', {
+        width: size,
+        height: size,
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        'aria-hidden': true,
+        style: { display: 'block', flex: '0 0 auto' },
+      },
+        h('rect', { x: 3.5, y: 5, width: 17, height: 14, rx: 3, stroke: 'currentColor', strokeWidth: 1.7 }),
+        h('circle', { cx: 8.3, cy: 9.4, r: 1.3, fill: 'currentColor' }),
+        h('path', { d: 'M5 16.5l3.7-4 2.6 2.7 2.4-2.8 5.3 4.1', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        h('path', { d: 'M18.2 2.6l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z', fill: 'currentColor' }),
+      )
+    }
+
+    function toDraft(config) {
+      return {
+        baseURL: config.baseURL ?? '',
+        model: config.model ?? MODELS[0],
+        apiKeyEnv: config.apiKeyEnv ?? 'QWENCLOUD_API_KEY',
+        outputDir: config.outputDir ?? '',
+        timeoutMs: String(config.timeoutMs ?? 600000),
+        rateLimitRetries: String(config.rateLimitRetries ?? 2),
+      }
+    }
+
+    function normalizeBaseForCompare(value) {
+      return String(value ?? '').trim().replace(/\/+$/, '')
+    }
+
+    function normalizePathForCompare(value) {
+      let path = String(value ?? '').trim().replace(/\\/g, '/')
+      if (/^[A-Za-z]:\//.test(path)) path = path[0].toLowerCase() + path.slice(1)
+      if (path.startsWith('//')) path = path.toLowerCase()
+      while (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1)
+      return path
+    }
+
+    function sameConfig(config, target) {
+      return normalizeBaseForCompare(config.baseURL) === normalizeBaseForCompare(target.baseURL)
+        && String(config.model ?? '') === String(target.model ?? '')
+        && String(config.apiKeyEnv ?? '').trim() === String(target.apiKeyEnv ?? '').trim()
+        && Number(config.timeoutMs) === Number(target.timeoutMs)
+        && Number(config.rateLimitRetries) === Number(target.rateLimitRetries)
+        && normalizePathForCompare(config.outputDir) === normalizePathForCompare(target.outputDir)
+    }
+
+    function ImagingConfigPage({ call, view, t }) {
+      const [draft, setDraft] = useState({
+        baseURL: '',
+        model: MODELS[0],
+        apiKeyEnv: 'QWENCLOUD_API_KEY',
+        outputDir: '',
+        timeoutMs: '600000',
+        rateLimitRetries: '2',
+      })
+      const [meta, setMeta] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [saving, setSaving] = useState(false)
+      const [error, setError] = useState('')
+      const [notice, setNotice] = useState(null)
+
+      const load = useCallback(async (quiet = false) => {
+        if (!quiet) setLoading(true)
+        try {
+          const value = await call('config/get')
+          setMeta(value)
+          setDraft(toDraft(value.config ?? {}))
+          setError('')
+        } catch (err) {
+          setError(errorText(err))
+        } finally {
+          if (!quiet) setLoading(false)
+        }
+      }, [call])
+
+      useEffect(() => {
+        void load()
+      }, [load])
+
+      const update = (field, value) => {
+        setDraft(previous => ({ ...previous, [field]: value }))
+        setNotice(null)
+      }
+
+      const waitForSaved = async (target, attempts = 20) => {
+        for (let attempt = 0; attempt < attempts; attempt += 1) {
+          await sleep(attempt === 0 ? 150 : 300)
+          try {
+            const value = await call('config/get')
+            if (value && value.config && sameConfig(value.config, target)) {
+              setMeta(value)
+              setDraft(toDraft(value.config))
+              return true
+            }
+          } catch {
+            // The plugin may still be reloading; keep polling briefly.
+          }
+        }
+        return false
+      }
+
+      const save = async (event) => {
+        event.preventDefault()
+        if (!meta || meta.configEditable === false || saving) return
+        const baseURL = draft.baseURL.trim()
+        const apiKeyEnv = draft.apiKeyEnv.trim()
+        const timeoutMs = Number(draft.timeoutMs)
+        const rateLimitRetries = Number(draft.rateLimitRetries)
+        const outputDir = draft.outputDir.trim()
+        if (!baseURL) return setNotice({ tone: 'error', text: t('Base URL is required.') })
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyEnv)) {
+          return setNotice({ tone: 'error', text: t('Credential reference must be a valid variable name, for example QWENCLOUD_API_KEY.') })
+        }
+        if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 3600000) {
+          return setNotice({ tone: 'error', text: t('Timeout must be an integer from 1000 to 3600000.') })
+        }
+        if (!Number.isInteger(rateLimitRetries) || rateLimitRetries < 0 || rateLimitRetries > 5) {
+          return setNotice({ tone: 'error', text: t('429 retry limit must be an integer from 0 to 5.') })
+        }
+        const absoluteOutputDir = outputDir.startsWith('/')
+          || /^[A-Za-z]:[\\/]/.test(outputDir)
+          || outputDir.startsWith('\\\\')
+        if (!absoluteOutputDir) {
+          return setNotice({ tone: 'error', text: t('Output directory must be an absolute path.') })
+        }
+        const payload = {
+          baseURL,
+          model: draft.model,
+          apiKeyEnv,
+          outputDir,
+          timeoutMs,
+          rateLimitRetries,
+        }
+        setSaving(true)
+        setNotice(null)
+        try {
+          const result = await call('config/save', payload)
+          const target = result && result.config ? result.config : payload
+          const confirmed = await waitForSaved(target)
+          if (confirmed) {
+            setNotice({ tone: 'success', text: t('Settings saved. The plugin was reloaded.') })
+          } else {
+            setNotice({
+              tone: 'error',
+              text: t('Settings were sent, but reload confirmation failed. Reload the page or check the plugin configuration.'),
+            })
+            await load(true)
+          }
+        } catch (err) {
+          if (err && err.code === 'imaging/network') {
+            const confirmed = await waitForSaved(payload)
+            if (confirmed) {
+              setNotice({ tone: 'success', text: t('Settings saved. The plugin was reloaded.') })
+            } else {
+              setNotice({
+                tone: 'error',
+                text: t('Could not save settings: {error}', { error: errorText(err) }),
+              })
+              await load(true)
+            }
+          } else {
+            setNotice({
+              tone: 'error',
+              text: t('Could not save settings: {error}', { error: errorText(err) }),
+            })
+            await load(true)
+          }
+        } finally {
+          setSaving(false)
+        }
+      }
+
+      if (view !== 'page') {
+        return h('span', null, t('Configure Qwen Image model, endpoint, timeout, and retry policy.'))
+      }
+
+      return h('div', { className: 'dsh-imaging-config' },
+        h('style', null, CSS),
+        h('div', null,
+          h('h2', { style: { margin: '0 0 6px', fontSize: '16px', fontWeight: 600 } }, t('Imaging settings')),
+          h('p', { className: 'dsh-imaging-help', style: { margin: 0 } }, t('Configure the QwenCloud endpoint, default model, timeout, and 429 retry policy. Changes apply after saving and reloading the plugin.')),
+        ),
+        notice ? h('div', { className: `dsh-imaging-banner ${notice.tone === 'error' ? 'is-error' : 'is-success'}`, role: 'status', 'aria-live': 'polite', style: { marginBottom: 0 } }, notice.text) : null,
+        error ? h(ErrorBanner, { text: t('Could not load settings: {error}', { error }), onRetry: () => { void load() }, retryLabel: t('Reload') }) : null,
+        loading && !meta
+          ? h('p', { className: 'dsh-imaging-help' }, t('Loading…'))
+          : meta
+            ? h(React.Fragment, null,
+              meta.configEditable === false
+                ? h('div', { className: 'dsh-imaging-banner is-error', role: 'status', style: { marginBottom: 0 } }, t('Configuration cannot be saved in this profile because the configuration editor is unavailable.'))
+                : null,
+              h('form', { className: 'dsh-imaging-config-grid', onSubmit: save },
+                h('label', { className: 'dsh-imaging-field is-wide' },
+                  h('span', { className: 'dsh-imaging-label' }, t('Base URL')),
+                  h('input', { className: 'dsh-imaging-input', type: 'url', value: draft.baseURL, disabled: saving || meta.configEditable === false, onChange: event => update('baseURL', event.target.value) }),
+                ),
+                h('label', { className: 'dsh-imaging-field' },
+                  h('span', { className: 'dsh-imaging-label' }, t('Default model')),
+                  h('select', { className: 'dsh-imaging-select', value: draft.model, disabled: saving || meta.configEditable === false, onChange: event => update('model', event.target.value) },
+                    MODELS.map(model => h('option', { key: model, value: model }, model)),
+                  ),
+                ),
+                h('label', { className: 'dsh-imaging-field' },
+                  h('span', { className: 'dsh-imaging-label' }, t('Credential reference')),
+                  h('input', { className: 'dsh-imaging-input', type: 'text', value: draft.apiKeyEnv, disabled: saving || meta.configEditable === false, onChange: event => update('apiKeyEnv', event.target.value) }),
+                ),
+                h('label', { className: 'dsh-imaging-field is-wide' },
+                  h('span', { className: 'dsh-imaging-label' }, t('Output directory')),
+                  h('input', { className: 'dsh-imaging-input', type: 'text', value: draft.outputDir, disabled: saving || meta.configEditable === false, onChange: event => update('outputDir', event.target.value) }),
+                ),
+                h('label', { className: 'dsh-imaging-field' },
+                  h('span', { className: 'dsh-imaging-label' }, t('Request timeout (ms)')),
+                  h('input', { className: 'dsh-imaging-input', type: 'number', min: 1000, max: 3600000, step: 1000, value: draft.timeoutMs, disabled: saving || meta.configEditable === false, onChange: event => update('timeoutMs', event.target.value) }),
+                ),
+                h('label', { className: 'dsh-imaging-field' },
+                  h('span', { className: 'dsh-imaging-label' }, t('429 retry limit')),
+                  h('input', { className: 'dsh-imaging-input', type: 'number', min: 0, max: 5, step: 1, value: draft.rateLimitRetries, disabled: saving || meta.configEditable === false, onChange: event => update('rateLimitRetries', event.target.value) }),
+                ),
+                h('div', { className: 'dsh-imaging-config-actions', style: { gridColumn: '1 / -1' } },
+                  h('button', { type: 'submit', className: 'dsh-imaging-btn is-primary', disabled: saving || meta.configEditable === false }, saving ? t('Saving…') : t('Save settings')),
+                  h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: saving, onClick: () => { void load() } }, t('Reload')),
+                ),
+              ),
+              h('div', { className: 'dsh-imaging-inset' },
+                h('div', { className: 'dsh-imaging-state' },
+                  h('span', { className: `dsh-imaging-dot${meta.keyReady ? '' : ' is-missing'}` }),
+                  h('span', null, meta.keyReady
+                    ? t('Credential available under {ref}.', { ref: meta.config.apiKeyEnv })
+                    : t('Credential missing under {ref}. Add it in DSH credentials before generating images.', { ref: meta.config.apiKeyEnv })),
+                ),
+                h('div', { className: 'dsh-imaging-help' }, t('Credentials are managed by DSH and are never stored or displayed here.')),
+                h('div', { className: 'dsh-imaging-help' }, t('History file: {path}', { path: meta.historyFile ?? '' })),
+              ),
+            )
+            : null,
+      )
+    }
+
+    return {
+      inject: ['locale', 'slots'],
+      apply(ctx) {
+        ctx.effect(() => ctx.locale.register(NS, 'en', EN), 'dsh-imaging: English dictionary')
+        ctx.effect(() => ctx.locale.register(NS, 'pl', PL), 'dsh-imaging: Polish dictionary')
+        ctx.effect(() => ctx.locale.register(NS, 'zh', ZH), 'dsh-imaging: Chinese dictionary')
+        if (typeof ctx.locale.addLanguage === 'function') {
+          ctx.effect(() => {
+            try {
+              const snapshot = typeof ctx.locale.getSnapshot === 'function'
+                ? ctx.locale.getSnapshot()
+                : ctx.locale.getLocale?.()
+              if (snapshot && Array.isArray(snapshot.locales) && snapshot.locales.some(locale => locale && locale.id === 'pl')) {
+                return () => {}
+              }
+              return ctx.locale.addLanguage({ id: 'pl', label: 'Polski', fallback: 'en' })
+            } catch {
+              return () => {}
+            }
+          }, 'dsh-imaging: Polish language')
+        }
+        const t = ctx.locale.bind(NS)
+        const call = async (endpoint, payload) => {
+          let response
+          try {
+            response = await fetch(`imaging-rpc/${endpoint}`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ payload: payload ?? null }),
+            })
+          } catch (error) {
+            const err = new Error(error instanceof Error ? error.message : String(error))
+            err.code = 'imaging/network'
+            throw err
+          }
+          if (!response.ok) {
+            const err = new Error(t('Request failed ({status}).', { status: String(response.status) }))
+            err.code = response.status >= 500 ? 'imaging/network' : 'imaging/http'
+            throw err
+          }
+          let result
+          try {
+            result = await response.json()
+          } catch (error) {
+            const err = new Error(error instanceof Error ? error.message : String(error))
+            err.code = 'imaging/network'
+            throw err
+          }
+          if (result?.ok !== true) {
+            const err = new Error(result?.error?.message ?? t('Request failed.'))
+            err.code = 'imaging/failed'
+            throw err
+          }
+          return result.value
+        }
+
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: 'imaging',
+          locale: NS,
+          inject: () => ({ call }),
+        }, ImagingPanel))
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: 'imaging',
+          order: 30,
+          locale: NS,
+          label: () => t('Imaging'),
+        }, ImagingIcon))
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: 'dsh-imaging-plugin',
+          locale: NS,
+          inject: () => ({ call }),
+        }, ImagingConfigPage))
+      },
+    }
+  },
+})

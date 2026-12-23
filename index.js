@@ -382,13 +382,23 @@ export function sniffReferenceImageType(buffer) {
 }
 
 /** Validate and read 1-3 local images or http(s) URLs for the editing endpoint. */
-export async function resolveReferenceImages(ctx, config, exec, images) {
+export async function resolveReferenceImages(ctx, config, exec, images, options = {}) {
   if (!Array.isArray(images) || images.length < 1 || images.length > MAX_REFERENCE_IMAGES) {
     throw new Error(`images must be an array of 1 to ${MAX_REFERENCE_IMAGES} local paths or http(s) URLs`)
   }
   const roots = allowedReferenceRoots(ctx, config, exec)
   const resolvedRoots = canonicalRoots(roots)
   const workspace = workspaceDirectory(ctx, exec)
+  const trustedFiles = new Set()
+  for (const file of Array.isArray(options.extraAllowedFiles) ? options.extraAllowedFiles : []) {
+    if (typeof file !== 'string' || !isAbsolute(file)) continue
+    try {
+      const canonicalFile = await realpath(file)
+      if ((await stat(canonicalFile)).isFile()) trustedFiles.add(comparablePath(canonicalFile))
+    } catch {
+      // A missing trusted record source simply fails as a missing reference image later.
+    }
+  }
   const values = []
   const sources = []
 
@@ -423,7 +433,9 @@ export async function resolveReferenceImages(ctx, config, exec, images) {
     }
 
     const candidate = isAbsolute(entry) ? resolve(entry) : resolve(workspace, entry)
-    if (!roots.some(root => isWithinDirectory(root, candidate))) {
+    const lexicalAllowed = roots.some(root => isWithinDirectory(root, candidate))
+      || trustedFiles.has(comparablePath(candidate))
+    if (!lexicalAllowed) {
       throw new Error(
         `Local reference image is outside the allowed image directories (${roots.join(', ')}): ${entry}`,
       )
@@ -435,7 +447,9 @@ export async function resolveReferenceImages(ctx, config, exec, images) {
     } catch {
       throw new Error(`Reference image file not found: ${entry}`)
     }
-    if (!resolvedRoots.some(root => isWithinDirectory(root, canonical))) {
+    const canonicalAllowed = resolvedRoots.some(root => isWithinDirectory(root, canonical))
+      || trustedFiles.has(comparablePath(canonical))
+    if (!canonicalAllowed) {
       throw new Error(`Reference image resolves outside the allowed image directories: ${entry}`)
     }
     const info = await stat(canonical)
@@ -663,15 +677,14 @@ async function callImageApi(config, key, body, signal) {
   }
 }
 
-/** Read the local manifest, newest first, without calling QwenCloud. */
-export async function readHistory(limit = HISTORY_DEFAULT_LIMIT) {
+async function loadHistory() {
   const file = manifestFile()
   let text
   try {
     text = await readFile(file, 'utf8')
   } catch (error) {
     if (error && typeof error === 'object' && error.code === 'ENOENT') {
-      return { file, total: 0, returned: 0, skippedLines: 0, entries: [] }
+      return { file, total: 0, skippedLines: 0, entries: [] }
     }
     throw error
   }
@@ -688,15 +701,34 @@ export async function readHistory(limit = HISTORY_DEFAULT_LIMIT) {
       skippedLines += 1
     }
   }
-  const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, HISTORY_MAX_LIMIT) : HISTORY_DEFAULT_LIMIT
-  const latest = entries.slice(-safeLimit).reverse()
-  for (const entry of latest) {
-    if (!Array.isArray(entry.images)) continue
+  return { file, total: entries.length, skippedLines, entries }
+}
+
+function annotateHistoryEntry(entry) {
+  if (Array.isArray(entry.images)) {
     for (const image of entry.images) {
       if (image && typeof image.path === 'string') image.exists = existsSync(image.path)
     }
   }
-  return { file, total: entries.length, returned: latest.length, skippedLines, entries: latest }
+  if (entry.kind === 'edit' && Array.isArray(entry.sourceImages)) {
+    entry.sourceImagesExist = entry.sourceImages.every(source =>
+      typeof source === 'string' && (/^https?:\/\//i.test(source) || existsSync(source)))
+  }
+  return entry
+}
+
+/** Read the local manifest, newest first, without calling QwenCloud. */
+export async function readHistory(limit = HISTORY_DEFAULT_LIMIT) {
+  const data = await loadHistory()
+  const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, HISTORY_MAX_LIMIT) : HISTORY_DEFAULT_LIMIT
+  const latest = data.entries.slice(-safeLimit).reverse().map(annotateHistoryEntry)
+  return { file: data.file, total: data.total, returned: latest.length, skippedLines: data.skippedLines, entries: latest }
+}
+
+async function findHistoryEntry(id) {
+  if (typeof id !== 'string' || id.trim() === '') return undefined
+  const { entries } = await loadHistory()
+  return entries.find(entry => entry.id === id)
 }
 
 async function appendHistory(record) {
@@ -836,6 +868,7 @@ async function runImaging(ctx, config, body, exec, options = {}) {
         mediaType: image.mediaType,
         bytes: image.bytes,
         ...(image.width !== undefined ? { width: image.width, height: image.height } : {}),
+        ...(image.attachment ? { attachment: image.attachment } : {}),
       })),
       usage,
       ...(warnings.length > 0 ? { warnings } : {}),
@@ -866,9 +899,9 @@ async function generateImage(ctx, config, args, exec) {
   return runImaging(ctx, config, body, exec, { kind: 'generate', namePrefix: args.name })
 }
 
-async function editImage(ctx, config, args, exec) {
+async function editImage(ctx, config, args, exec, options = {}) {
   const body = buildEditRequest(args, config)
-  const resolution = await resolveReferenceImages(ctx, config, exec, args.images)
+  const resolution = await resolveReferenceImages(ctx, config, exec, args.images, options)
   body.image = resolution.values.length === 1 ? resolution.values[0] : resolution.values
   return runImaging(ctx, config, body, exec, {
     kind: 'edit',
@@ -937,9 +970,9 @@ function commonImageParameters() {
   }
 }
 
-/** Create the five model-facing tools bound to one plugin configuration. */
-export function createTools(ctx, rawConfig = {}) {
-  const config = normalizeConfig(rawConfig)
+/** Build the five model-facing tools for one active service. */
+function toolsForService(service) {
+  const { ctx, config } = service
   return [
     {
       name: 'imaging_generate',
@@ -977,7 +1010,7 @@ export function createTools(ctx, rawConfig = {}) {
       timeoutMs: config.timeoutMs,
       host: 'independent',
       async execute(args, exec) {
-        return generateImage(ctx, config, argumentsFrom(args), exec)
+        return service.generate(argumentsFrom(args), exec)
       },
     },
     {
@@ -1016,7 +1049,7 @@ export function createTools(ctx, rawConfig = {}) {
       timeoutMs: config.timeoutMs,
       host: 'independent',
       async execute(args, exec) {
-        return editImage(ctx, config, argumentsFrom(args), exec)
+        return service.edit(argumentsFrom(args), exec)
       },
     },
     {
@@ -1045,7 +1078,7 @@ export function createTools(ctx, rawConfig = {}) {
       async execute(args) {
         const input = argumentsFrom(args)
         const limit = boundedInteger(input.limit, HISTORY_DEFAULT_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
-        return readHistory(limit)
+        return service.history(limit)
       },
     },
     {
@@ -1064,25 +1097,7 @@ export function createTools(ctx, rawConfig = {}) {
       },
       host: 'independent',
       async execute() {
-        const key = await resolveApiKey(ctx, config.apiKeyEnv)
-        const attachments = attachmentService(ctx)
-        return {
-          baseURL: config.baseURL,
-          endpoint: apiEndpoint(config.baseURL),
-          region: regionOf(config.baseURL),
-          model: config.model,
-          supportedModels: SUPPORTED_MODELS.map(entry => entry.id),
-          apiKeyEnv: config.apiKeyEnv,
-          keyReady: Boolean(key.key),
-          keySource: key.source || null,
-          outputDir: config.outputDir,
-          historyFile: manifestFile(),
-          timeoutMs: config.timeoutMs,
-          rateLimitRetries: config.rateLimitRetries,
-          maxImages: MAX_IMAGES,
-          maxReferenceImages: MAX_REFERENCE_IMAGES,
-          inlinePreview: Boolean(attachments && typeof attachments.saveImage === 'function'),
-        }
+        return service.status()
       },
     },
     {
@@ -1099,21 +1114,390 @@ export function createTools(ctx, rawConfig = {}) {
       },
       host: 'independent',
       async execute() {
-        return {
-          defaultModel: config.model,
-          endpoint: apiEndpoint(config.baseURL),
-          region: regionOf(config.baseURL),
-          maxReferenceImages: MAX_REFERENCE_IMAGES,
-          models: SUPPORTED_MODELS.map(entry => ({ ...entry })),
-        }
+        return service.models()
       },
     },
   ]
 }
 
-/** Register the imaging tools for the lifetime of this Host plugin. */
+function configurationAvailable(ctx) {
+  const entry = ctx?.fiber?.entry
+  const editor = optionalService(ctx, 'configEditor')
+  return Boolean(entry && editor && typeof editor.edit === 'function')
+}
+
+/** One active Host service shared by the agent tools and the browser control route. */
+export function createImagingService(ctx, rawConfig = {}) {
+  const config = normalizeConfig(rawConfig)
+  const service = {
+    ctx,
+    config,
+
+    tools() {
+      return toolsForService(service)
+    },
+
+    async generate(args = {}, exec = {}) {
+      return generateImage(ctx, config, args, exec)
+    },
+
+    async edit(args = {}, exec = {}) {
+      return editImage(ctx, config, args, exec)
+    },
+
+    async history(limit = HISTORY_DEFAULT_LIMIT) {
+      return readHistory(limit)
+    },
+
+    async status() {
+      const key = await resolveApiKey(ctx, config.apiKeyEnv)
+      const attachments = attachmentService(ctx)
+      return {
+        baseURL: config.baseURL,
+        endpoint: apiEndpoint(config.baseURL),
+        region: regionOf(config.baseURL),
+        model: config.model,
+        supportedModels: SUPPORTED_MODELS.map(entry => entry.id),
+        apiKeyEnv: config.apiKeyEnv,
+        keyReady: Boolean(key.key),
+        keySource: key.source || null,
+        outputDir: config.outputDir,
+        historyFile: manifestFile(),
+        timeoutMs: config.timeoutMs,
+        rateLimitRetries: config.rateLimitRetries,
+        maxImages: MAX_IMAGES,
+        maxReferenceImages: MAX_REFERENCE_IMAGES,
+        inlinePreview: Boolean(attachments && typeof attachments.saveImage === 'function'),
+        configEditable: configurationAvailable(ctx),
+      }
+    },
+
+    async models() {
+      return {
+        defaultModel: config.model,
+        endpoint: apiEndpoint(config.baseURL),
+        region: regionOf(config.baseURL),
+        maxReferenceImages: MAX_REFERENCE_IMAGES,
+        models: SUPPORTED_MODELS.map(entry => ({ ...entry })),
+      }
+    },
+
+    async rerunHistory(entryId, exec = {}) {
+      const entry = await findHistoryEntry(String(entryId ?? ''))
+      if (!entry) throw new Error(`History entry not found: ${entryId}`)
+      const parameters = entry.parameters && typeof entry.parameters === 'object' ? entry.parameters : {}
+      const args = {
+        prompt: entry.prompt,
+        ...(entry.model ? { model: entry.model } : {}),
+        ...(entry.size ? { size: entry.size } : {}),
+        n: parameters.n ?? 1,
+        ...(parameters.negativePrompt !== undefined ? { negative: parameters.negativePrompt } : {}),
+        ...(parameters.promptExtend !== undefined ? { promptExtend: parameters.promptExtend } : {}),
+        ...(parameters.promptExtendMode !== undefined ? { promptExtendMode: parameters.promptExtendMode } : {}),
+        ...(parameters.enableThinking !== undefined ? { enableThinking: parameters.enableThinking } : {}),
+        ...(parameters.watermark !== undefined ? { watermark: parameters.watermark } : {}),
+        name: parameters.name ?? (entry.kind === 'edit' ? 'edit' : 'image'),
+      }
+      if (entry.kind === 'edit') {
+        const images = Array.isArray(entry.sourceImages) ? entry.sourceImages : []
+        if (images.length === 0) throw new Error('This edit entry has no reference images to rerun')
+        args.images = images
+        return editImage(ctx, config, args, exec, { extraAllowedFiles: images })
+      }
+      return generateImage(ctx, config, args, exec)
+    },
+
+    async editHistory(entryId, imageIndex, prompt, exec = {}) {
+      if (typeof prompt !== 'string' || prompt.trim() === '') {
+        throw new Error('prompt must be a non-empty string')
+      }
+      const entry = await findHistoryEntry(String(entryId ?? ''))
+      if (!entry) throw new Error(`History entry not found: ${entryId}`)
+      const images = Array.isArray(entry.images) ? entry.images : []
+      if (!Number.isInteger(imageIndex) || imageIndex < 0 || imageIndex >= images.length) {
+        throw new Error('History image index is out of range')
+      }
+      const source = images[imageIndex]
+      if (!source || typeof source.path !== 'string' || !existsSync(source.path)) {
+        throw new Error('Selected history image is not available on disk')
+      }
+      const parameters = entry.parameters && typeof entry.parameters === 'object' ? entry.parameters : {}
+      const baseName = typeof parameters.name === 'string' && parameters.name.trim() !== ''
+        ? parameters.name.trim()
+        : (entry.kind === 'edit' ? 'edit' : 'image')
+      const args = {
+        prompt: prompt.trim(),
+        images: [source.path],
+        ...(entry.model ? { model: entry.model } : {}),
+        ...(entry.size ? { size: entry.size } : {}),
+        n: 1,
+        ...(parameters.negativePrompt !== undefined ? { negative: parameters.negativePrompt } : {}),
+        ...(parameters.promptExtend !== undefined ? { promptExtend: parameters.promptExtend } : {}),
+        ...(parameters.watermark !== undefined ? { watermark: parameters.watermark } : {}),
+        name: `${baseName}-edit`,
+      }
+      return editImage(ctx, config, args, exec, { extraAllowedFiles: [source.path] })
+    },
+
+    async historyImage(entryId, imageIndex, preview = false) {
+      const entry = await findHistoryEntry(String(entryId ?? ''))
+      if (!entry) {
+        const error = new Error('History entry not found')
+        error.status = 404
+        throw error
+      }
+      const images = Array.isArray(entry.images) ? entry.images : []
+      if (!Number.isInteger(imageIndex) || imageIndex < 0 || imageIndex >= images.length) {
+        const error = new Error('History image index is out of range')
+        error.status = 404
+        throw error
+      }
+      const image = images[imageIndex]
+      if (!image || typeof image.path !== 'string') {
+        const error = new Error('This history image has no saved local copy')
+        error.status = 404
+        throw error
+      }
+      let info
+      try {
+        info = await stat(image.path)
+      } catch {
+        const error = new Error('History image file is missing')
+        error.status = 404
+        throw error
+      }
+      if (!info.isFile()) {
+        const error = new Error('History image path is not a regular file')
+        error.status = 404
+        throw error
+      }
+      if (info.size > MAX_IMAGE_BYTES) {
+        const error = new Error('History image exceeds the 50 MiB limit')
+        error.status = 413
+        throw error
+      }
+      if (preview && image.attachment && typeof image.attachment === 'object') {
+        const attachments = attachmentService(ctx)
+        if (attachments && typeof attachments.readImageRequest === 'function') {
+          try {
+            const variant = await attachments.readImageRequest(image.attachment, {
+              width: 480,
+              height: 480,
+              maxImageBytes: 512 * 1024,
+              imageTargetBytes: 256 * 1024,
+            })
+            return {
+              buffer: Buffer.from(variant.data),
+              mediaType: variant.mediaType,
+              fileName: typeof image.fileName === 'string' ? image.fileName : 'image',
+            }
+          } catch {
+            // The original file below is still a valid fallback preview.
+          }
+        }
+      }
+      const buffer = await readFile(image.path)
+      return {
+        buffer,
+        mediaType: sniffMediaType(buffer, typeof image.mediaType === 'string' ? image.mediaType : 'image/png'),
+        fileName: typeof image.fileName === 'string' ? image.fileName : 'image',
+      }
+    },
+
+    async settings() {
+      const status = await service.status()
+      return {
+        config: {
+          baseURL: config.baseURL,
+          model: config.model,
+          apiKeyEnv: config.apiKeyEnv,
+          timeoutMs: config.timeoutMs,
+          rateLimitRetries: config.rateLimitRetries,
+          outputDir: config.outputDir,
+        },
+        keyReady: status.keyReady,
+        keySource: status.keySource,
+        historyFile: status.historyFile,
+        configEditable: status.configEditable,
+      }
+    },
+
+    async saveSettings(input = {}) {
+      const nextConfig = normalizeConfig(input && typeof input === 'object' && !Array.isArray(input) ? input : {})
+      const entry = ctx?.fiber?.entry
+      const editor = optionalService(ctx, 'configEditor')
+      if (!entry || !editor || typeof editor.edit !== 'function') {
+        throw new Error('Configuration cannot be saved in this profile because the configuration editor is unavailable')
+      }
+      const next = {
+        baseURL: nextConfig.baseURL,
+        model: nextConfig.model,
+        apiKeyEnv: nextConfig.apiKeyEnv,
+        timeoutMs: nextConfig.timeoutMs,
+        rateLimitRetries: nextConfig.rateLimitRetries,
+        outputDir: nextConfig.outputDir,
+      }
+      await editor.edit(entry, current => ({
+        ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
+        ...next,
+      }))
+      return { saved: true, config: next }
+    },
+  }
+  return service
+}
+
+/** Create the five model-facing tools bound to one plugin configuration. */
+export function createTools(ctx, rawConfig = {}) {
+  return createImagingService(ctx, rawConfig).tools()
+}
+
+const IMAGING_RPC_PREFIX = '/imaging-rpc'
+const MAX_RPC_BODY_BYTES = 256 * 1024
+
+function responseJson(response, status, value) {
+  if (response.destroyed || response.writableEnded) return
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  response.end(JSON.stringify(value))
+}
+
+async function readRpcBody(request) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of request) {
+    size += chunk.length
+    if (size > MAX_RPC_BODY_BYTES) throw new Error('Request body is too large')
+    chunks.push(chunk)
+  }
+  if (chunks.length === 0) return null
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+/** Dispatch one browser RPC endpoint to the shared Host service. */
+export async function handleImagingRpc(service, endpoint, payload, exec = {}) {
+  const input = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}
+  switch (endpoint) {
+    case 'status':
+      return service.status()
+    case 'history/list': {
+      const limit = boundedInteger(input.limit, HISTORY_MAX_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
+      return service.history(limit)
+    }
+    case 'history/rerun':
+      return service.rerunHistory(String(input.entryId ?? ''), exec)
+    case 'history/edit':
+      return service.editHistory(
+        String(input.entryId ?? ''),
+        Number(input.imageIndex ?? 0),
+        typeof input.prompt === 'string' ? input.prompt : '',
+        exec,
+      )
+    case 'config/get':
+      return service.settings()
+    case 'config/save':
+      return service.saveSettings(input)
+    default:
+      throw new Error(`Unknown imaging RPC endpoint: ${endpoint}`)
+  }
+}
+
+/** Node HTTP handler for the Imaging sidebar, settings form, and protected image previews. */
+export function createImagingRpcHandler(service) {
+  return (request, response) => {
+    void (async () => {
+      try {
+        const url = new URL(request.url ?? '/', 'http://localhost')
+        const endpoint = url.pathname.startsWith(`${IMAGING_RPC_PREFIX}/`)
+          ? url.pathname.slice(IMAGING_RPC_PREFIX.length + 1)
+          : ''
+
+        if (endpoint === 'image') {
+          if (request.method !== 'GET') {
+            responseJson(response, 405, { ok: false, error: { code: 'imaging/method', message: 'Method not allowed' } })
+            return
+          }
+          try {
+            const image = await service.historyImage(
+              url.searchParams.get('id') ?? '',
+              Number(url.searchParams.get('index') ?? '0'),
+              url.searchParams.get('preview') === '1',
+            )
+            response.writeHead(200, {
+              'content-type': image.mediaType,
+              'content-length': String(image.buffer.byteLength),
+              'cache-control': 'private, no-store',
+              'x-content-type-options': 'nosniff',
+            })
+            response.end(image.buffer)
+          } catch (error) {
+            responseJson(response, error?.status ?? 404, {
+              ok: false,
+              error: { code: 'imaging/image', message: errorMessage(error) },
+            })
+          }
+          return
+        }
+
+        if (request.method !== 'POST') {
+          responseJson(response, 405, { ok: false, error: { code: 'imaging/method', message: 'Method not allowed' } })
+          return
+        }
+        if (!/^[a-z]+(?:\/[a-z]+)?$/.test(endpoint)) {
+          responseJson(response, 404, { ok: false, error: { code: 'imaging/method', message: 'Unknown endpoint' } })
+          return
+        }
+
+        const controller = new AbortController()
+        response.once('close', () => {
+          if (!response.writableEnded) controller.abort()
+        })
+        try {
+          const body = await readRpcBody(request)
+          const value = await handleImagingRpc(
+            service,
+            endpoint,
+            body?.payload ?? null,
+            { signal: controller.signal },
+          )
+          responseJson(response, 200, { ok: true, value })
+        } catch (error) {
+          responseJson(response, 200, {
+            ok: false,
+            error: { code: 'imaging/failed', message: errorMessage(error) },
+          })
+        }
+      } catch (error) {
+        responseJson(response, 400, {
+          ok: false,
+          error: { code: 'imaging/failed', message: errorMessage(error) },
+        })
+      }
+    })()
+  }
+}
+
+/** Register the imaging tools and browser RPC route for the lifetime of this Host plugin. */
 export function apply(ctx, rawConfig = {}) {
-  for (const tool of createTools(ctx, rawConfig)) {
+  const service = createImagingService(ctx, rawConfig)
+  for (const tool of service.tools()) {
     ctx.effect(() => ctx.tools.register(tool), `dsh-imaging: ${tool.name}`)
+  }
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], webCtx => {
+      const handler = createImagingRpcHandler(service)
+      webCtx.effect(
+        () => webCtx.webServer.register({
+          kind: 'prefix',
+          path: IMAGING_RPC_PREFIX,
+          auth: 'required',
+          handler,
+        }),
+        'dsh-imaging: browser RPC route',
+      )
+    })
   }
 }

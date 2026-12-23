@@ -1,7 +1,7 @@
 {
   "name": "dsh-imaging-plugin",
-  "version": "0.2.0",
-  "description": "Image generation and editing for DeepSeek Harness through QwenCloud's OpenAI-compatible Qwen Image API.",
+  "version": "0.3.0",
+  "description": "Image generation, editing, history, and a sidebar gallery for DeepSeek Harness through QwenCloud's OpenAI-compatible Qwen Image API.",
   "license": "MIT",
   "author": "Radosław Żak-Brodalko",
   "homepage": "https://github.com/rzakbrodalko/dsh-imaging-plugin#readme",
@@ -32,12 +32,14 @@
   "type": "module",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
+    "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -49,11 +51,21 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "scripts": {
-    "test": "node test/smoke.mjs",
-    "check": "node --check index.js && node --check test/smoke.mjs",
+    "test": "node test/smoke.mjs && node test/client.mjs",
+    "check": "node --check index.js && node --check client.js && node --check test/smoke.mjs && node --check test/client.mjs",
     "prepack": "npm test"
   }
 }

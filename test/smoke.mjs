@@ -8,6 +8,8 @@ import {
   apply,
   buildEditRequest,
   buildImageRequest,
+  createImagingRpcHandler,
+  createImagingService,
   createTools,
   decodeImages,
   normalizeConfig,
@@ -164,7 +166,10 @@ try {
   const realInputPath = realpathSync(inputPath)
   const credentialRefs = []
   const savedAttachments = []
+  const previewCalls = []
+  let savedConfigChange = null
   const ctx = {
+    fiber: { entry: { id: 'include:dsh-imaging' } },
     effect(run) { return run() },
     tools: { register() { return () => {} } },
     get(service) {
@@ -189,10 +194,23 @@ try {
               name: input.name,
             }
           },
+          async readImageRequest(ref, target) {
+            previewCalls.push({ ref, target })
+            return { data: new Uint8Array(PNG), mediaType: 'image/png' }
+          },
         }
       }
       if (service === 'workingDirectory') {
         return { get: () => directory }
+      }
+      if (service === 'configEditor') {
+        return {
+          async edit(entry, change) {
+            assert.equal(entry.id, 'include:dsh-imaging')
+            savedConfigChange = change({ baseURL: 'old-base-url', model: 'qwen-image-3.0', extra: 'preserved' })
+            return savedConfigChange
+          },
+        }
       }
       return undefined
     },
@@ -255,6 +273,7 @@ try {
   assert.equal(firstRecord.parameters.promptExtendMode, 'direct')
   assert.equal(firstRecord.parameters.enableThinking, false)
   assert.equal(firstRecord.images[0].path, value.images[0].path)
+  assert.deepEqual(firstRecord.images[0].attachment, value.images[0].attachment)
   assert.ok(!JSON.stringify(firstRecord).includes(SECRET))
   assert.ok(!JSON.stringify(firstRecord).includes('data:image'))
 
@@ -273,6 +292,7 @@ try {
   assert.equal(state.rateLimitRetries, 2)
   assert.equal(state.maxReferenceImages, 3)
   assert.equal(state.historyFile, manifestPath)
+  assert.equal(state.configEditable, true)
   assert.ok(credentialRefs.length >= 2)
   assert.ok(credentialRefs.every(ref => ref === 'QWENCLOUD_API_KEY'))
   assert.ok(!JSON.stringify(state).includes(SECRET))
@@ -342,6 +362,15 @@ try {
     resolveReferenceImages(ctx, referenceConfig, editExec, [outsideImage]),
     /outside the allowed image directories/,
   )
+  const trustedOutside = await resolveReferenceImages(
+    ctx,
+    referenceConfig,
+    editExec,
+    [outsideImage],
+    { extraAllowedFiles: [outsideImage] },
+  )
+  assert.equal(trustedOutside.values[0], `data:image/png;base64,${PNG.toString('base64')}`)
+  assert.deepEqual(trustedOutside.sources, [realpathSync(outsideImage)])
   const oversizedImage = join(directory, 'oversized.png')
   writeFileSync(oversizedImage, Buffer.alloc(10 * 1024 * 1024 + 1))
   await assert.rejects(
@@ -407,6 +436,127 @@ try {
   assert.equal(withBrokenLine.total, 5)
   assert.equal(withBrokenLine.skippedLines, 1)
   assert.equal(withBrokenLine.returned, 3)
+
+  const service = createImagingService(ctx, {
+    baseURL,
+    model: 'qwen-image-3.0',
+    apiKeyEnv: 'QWENCLOUD_API_KEY',
+    outputDir: directory,
+  })
+  const serviceStatus = await service.status()
+  assert.equal(serviceStatus.configEditable, true)
+  const settings = await service.settings()
+  assert.equal(settings.config.baseURL, baseURL)
+  assert.equal(settings.config.outputDir, directory)
+  assert.equal(settings.configEditable, true)
+  assert.ok(!JSON.stringify(settings).includes(SECRET))
+
+  const savedSettings = await service.saveSettings({
+    baseURL,
+    model: 'qwen-image-3.0-pro',
+    apiKeyEnv: 'QWENCLOUD_API_KEY',
+    timeoutMs: 600001,
+    rateLimitRetries: 1,
+    outputDir: directory,
+  })
+  assert.equal(savedSettings.saved, true)
+  assert.equal(savedSettings.config.model, 'qwen-image-3.0-pro')
+  assert.equal(savedConfigChange.model, 'qwen-image-3.0-pro')
+  assert.equal(savedConfigChange.timeoutMs, 600001)
+  assert.equal(savedConfigChange.rateLimitRetries, 1)
+  assert.equal(savedConfigChange.extra, 'preserved')
+
+  const servedImage = await service.historyImage(singleEdit.historyId, 0)
+  assert.deepEqual(servedImage.buffer, PNG)
+  assert.equal(servedImage.mediaType, 'image/png')
+  assert.equal(previewCalls.length, 0)
+  const servedPreview = await service.historyImage(singleEdit.historyId, 0, true)
+  assert.deepEqual(servedPreview.buffer, PNG)
+  assert.equal(previewCalls.length, 1)
+  assert.equal(previewCalls[0].target.maxImageBytes, 512 * 1024)
+  await assert.rejects(service.historyImage('missing-entry', 0), /History entry not found/)
+
+  const rerunEdit = await service.rerunHistory(editValue.historyId, { signal: new AbortController().signal })
+  assert.equal(requests.length, 6)
+  assert.deepEqual(requests[5].payload.image, [
+    `data:image/png;base64,${PNG.toString('base64')}`,
+    'https://example.test/ref.png',
+  ])
+  assert.equal(requests[5].payload.seed, undefined)
+  assert.equal(rerunEdit.kind, 'edit')
+  assert.equal(rerunEdit.sourceImages[1], 'https://example.test/ref.png')
+
+  const rerunGenerate = await service.rerunHistory(value.historyId, { signal: new AbortController().signal })
+  assert.equal(requests.length, 7)
+  assert.equal(requests[6].payload.prompt, 'a test image')
+  assert.equal(requests[6].payload.prompt_extend_mode, 'direct')
+  assert.equal(requests[6].payload.enable_thinking, false)
+  assert.equal(requests[6].payload.seed, undefined)
+  assert.equal(rerunGenerate.kind, 'generate')
+
+  const editFromHistory = await service.editHistory(
+    singleEdit.historyId,
+    0,
+    'make this image warmer',
+    { signal: new AbortController().signal },
+  )
+  assert.equal(requests.length, 8)
+  assert.equal(requests[7].payload.image, `data:image/png;base64,${PNG.toString('base64')}`)
+  assert.equal(requests[7].payload.prompt, 'make this image warmer')
+  assert.equal(editFromHistory.kind, 'edit')
+
+  const manualEditId = 'manual-workspace-edit'
+  const manualEdit = {
+    version: 1,
+    id: manualEditId,
+    createdAt: new Date().toISOString(),
+    kind: 'edit',
+    model: 'qwen-image-3.0',
+    prompt: 'rerun a workspace source',
+    size: '1024x1024',
+    parameters: { n: 1 },
+    sourceImages: [outsideImage],
+    images: [{ fileName: 'manual.png', path: singleEdit.images[0].path, mediaType: 'image/png', bytes: PNG.length }],
+  }
+  writeFileSync(manifestPath, `${readFileSync(manifestPath, 'utf8')}${JSON.stringify(manualEdit)}\n`)
+  const rerunOutside = await service.rerunHistory(manualEditId, { signal: new AbortController().signal })
+  assert.equal(requests.length, 9)
+  assert.equal(requests[8].payload.image, `data:image/png;base64,${PNG.toString('base64')}`)
+  assert.equal(rerunOutside.kind, 'edit')
+
+  const rpcServer = createServer(createImagingRpcHandler(service))
+  await new Promise(resolve => rpcServer.listen(0, '127.0.0.1', resolve))
+  try {
+    const rpcBase = `http://127.0.0.1:${rpcServer.address().port}/imaging-rpc`
+    const rpcPost = async (endpoint, payload) => {
+      const response = await fetch(`${rpcBase}/${endpoint}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ payload }),
+      })
+      assert.equal(response.status, 200)
+      return response.json()
+    }
+    const rpcStatus = await rpcPost('status', null)
+    assert.equal(rpcStatus.ok, true)
+    assert.equal(rpcStatus.value.keyReady, true)
+    assert.equal(rpcStatus.value.configEditable, true)
+    const rpcHistory = await rpcPost('history/list', { limit: 2 })
+    assert.equal(rpcHistory.ok, true)
+    assert.equal(rpcHistory.value.entries.length, 2)
+    const rpcImage = await fetch(`${rpcBase}/image?id=${encodeURIComponent(singleEdit.historyId)}&index=0`)
+    assert.equal(rpcImage.status, 200)
+    assert.equal(rpcImage.headers.get('content-type'), 'image/png')
+    assert.deepEqual(Buffer.from(await rpcImage.arrayBuffer()), PNG)
+    const rpcPreview = await fetch(`${rpcBase}/image?id=${encodeURIComponent(singleEdit.historyId)}&index=0&preview=1`)
+    assert.equal(rpcPreview.status, 200)
+    assert.deepEqual(Buffer.from(await rpcPreview.arrayBuffer()), PNG)
+    assert.equal(previewCalls.length, 2)
+    const rpcMissing = await fetch(`${rpcBase}/image?id=missing-entry&index=0`)
+    assert.equal(rpcMissing.status, 404)
+  } finally {
+    await new Promise(resolve => rpcServer.close(resolve))
+  }
 
   const beforeMissing = requests.length
   const noKeyTools = createTools(

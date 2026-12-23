@@ -4,7 +4,7 @@ Polski | [中文](README.zh.md)
 
 **Generowanie i edycja obrazów w DeepSeek Harness (DSH) przez QwenCloud Qwen Image 3.0.**
 
-Twórz obrazy z opisu tekstowego oraz edytuj istniejące zdjęcia lub ilustracje bezpośrednio w rozmowie. Model wywołuje `imaging_generate` albo `imaging_edit`; wyniki są zapisywane lokalnie, trafiają do lokalnej historii i są wyświetlane w czacie jako obrazy.
+Twórz obrazy z opisu tekstowego oraz edytuj istniejące zdjęcia lub ilustracje bezpośrednio w rozmowie. Model wywołuje `imaging_generate` albo `imaging_edit`; wyniki są zapisywane lokalnie, trafiają do lokalnej historii i są wyświetlane w czacie jako obrazy. Możesz też przeglądać je, ponownie uruchamiać i edytować w galerii **Obrazy** w panelu bocznym.
 
 Niezależny plugin społecznościowy. Nie jest oficjalnym projektem DeepSeek ani QwenCloud.
 
@@ -16,10 +16,13 @@ Niezależny plugin społecznościowy. Nie jest oficjalnym projektem DeepSeek ani
 - **Dwa modele** — `qwen-image-3.0` (domyślny, standardowy) i `qwen-image-3.0-pro` (wyższa jakość i wyższy koszt).
 - **Lokalny zapis i podgląd** — oryginalne bajty trafiają do `$DSH_HOME/imaging`, a znormalizowana kopia wraca jako załącznik obrazu DSH i jest widoczna w rozmowie.
 - **Historia** — udane generowania i edycje są dopisywane do `$DSH_HOME/imaging/manifest.jsonl`; `imaging_history` zwraca najnowsze wpisy bez wywoływania API.
+- **Galeria w panelu bocznym** — pozycja **Obrazy** otwiera najnowsze 20 wpisów historii z podglądem, promptem i metadanymi. Z karty można skopiować prompt, uruchomić operację ponownie albo zlecić edycję pierwszego obrazu z wpisu.
+- **Ustawienia w Plugins** — na stronie pakietu `dsh-imaging-plugin` dostępny jest formularz zmiany endpointu, modelu domyślnego, referencji poświadczenia, katalogu wyników, limitu czasu i liczby ponowień HTTP 429. Zapis korzysta z edytora konfiguracji DSH i przeładowuje plugin.
 - **Sterowanie jakością** — `imaging_generate` obsługuje `promptExtendMode` (`direct`/`agent`) oraz `enableThinking`; oba narzędzia przyjmują rozmiar, liczbę obrazów, prompt negatywny, ziarno i znak wodny.
 - **Poświadczenia DSH** — klucz jest pobierany przy każdym wywołaniu z magazynu poświadczeń jako `QWENCLOUD_API_KEY`; nazwę referencji można zmienić w konfiguracji. Klucz nigdy nie jest zwracany w wyniku narzędzia ani zapisywany w historii albo konfiguracji.
 - **Odporność na błędy** — limit HTTP 429 jest ponawiany z ograniczoną liczbą prób. Błędy 5xx i limity czasu nie są ponawiane automatycznie, żeby nie ryzykować podwójnego rozliczenia. Błąd zapisu pliku lub załącznika nie odbiera dostępu do drugiej kopii wyniku.
-- **Bez zależności runtime** — implementacja korzysta wyłącznie z wbudowanych modułów Node.js; nie ma etapu budowania.
+- **Bez zależności npm** — Host korzysta wyłącznie z wbudowanych modułów Node.js, a klient z React dostarczanego przez DSH; nie ma etapu budowania.
+- **Trzy języki interfejsu** — angielski, polski i chiński. Jeśli katalog DSH nie zawiera jeszcze polskiego, plugin rejestruje język `pl` z fallbackiem do angielskiego.
 
 Domyślny endpoint to `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations` (Frankfurt). Model Qwen Image 3.0 jest dostępny w przestrzeni roboczej QwenCloud z zakresem wdrożenia **Global**; nie jest oferowany w zakresie wyłącznie unijnym (EU).
 
@@ -80,7 +83,9 @@ Pakiet ustawia domyślnie:
 
 Konfiguracja nie zawiera pola na dosłowny klucz API. Zmiana klucza w magazynie poświadczeń działa od następnego wywołania narzędzia, bez restartu. Jeśli provider QwenCloud używa innej nazwy referencji, ustaw ją w `apiKeyEnv`.
 
-Endpoint, model i pozostałe pola zmienisz, dodając w `$DSH_HOME/profiles/<profil>/cordis.patch.yml` wpis nadpisujący `id: dsh-imaging` z pełną konfiguracją — nadpisanie zastępuje całą konfigurację wiersza. Na przykład:
+W wersji 0.3.0 otwórz **Plugins**, wybierz pakiet `dsh-imaging-plugin` i użyj formularza ustawień. Zmienia on endpoint, model domyślny, referencję poświadczenia, katalog wyników, limit czasu i limit ponowień HTTP 429. Zapis przechodzi przez edytor konfiguracji DSH i przeładowuje plugin. Klucza API nie wpisuje się w tym formularzu — pozostaje on w magazynie poświadczeń DSH, a formularz pokazuje wyłącznie, czy wskazana referencja jest dostępna.
+
+Endpoint, model i pozostałe pola możesz też zmienić ręcznie, dodając w `$DSH_HOME/profiles/<profil>/cordis.patch.yml` wpis nadpisujący `id: dsh-imaging` z pełną konfiguracją — nadpisanie zastępuje całą konfigurację wiersza. Na przykład:
 
 ```yaml
 - id: dsh-imaging
@@ -93,7 +98,7 @@ Endpoint, model i pozostałe pola zmienisz, dodając w `$DSH_HOME/profiles/<prof
     rateLimitRetries: 2
 ```
 
-Wersja 0.2.0 nie ma panelu konfiguracji w Plugin Managerze. Po zapisaniu zmian przeładuj plugin. Nie wpisuj klucza API do pliku konfiguracji.
+Nie wpisuj klucza API do pliku konfiguracji. Zmiana katalogu `outputDir` nie przenosi starszych plików ani wpisów historii.
 
 ## Użycie
 
@@ -194,6 +199,22 @@ Lista modeli:
 imaging_models
 ```
 
+### Galeria w panelu bocznym
+
+W lewym pasku wybierz **Obrazy**. Galeria wczytuje najnowsze 20 wpisów z manifestu i bieżący status backendu; przycisk **Odśwież** pobiera je ponownie, a powrót okna DSH odświeża widok automatycznie.
+
+Każda karta pokazuje podgląd pierwszego obrazu z wpisu (z licznikiem, jeśli wyników jest więcej), typ operacji, datę, model, rozmiar i prompt. Dostępne akcje:
+
+- **Kopiuj prompt** — kopiuje prompt do schowka.
+- **Wygeneruj ponownie** albo **Powtórz edycję** — uruchamia ponownie prompt i ustawienia wpisu. Zapisane ziarno nie jest przenoszone, więc powstaje nowa wariacja; wynik trafia do historii i galerii.
+- **Edytuj ten obraz** — rozwija pole instrukcji i tworzy nowy wpis edycji na podstawie pierwszego obrazu z wpisu.
+
+Akcje galerii wywołują API QwenCloud bezpośrednio przez Host, bez udziału modelu rozmowy. Każde udane uruchomienie jest płatne według cennika QwenCloud. Jeśli wpis zawiera referencję załącznika DSH, podgląd korzysta z mniejszej wersji utworzonej przez DSH; starsze wpisy ładują oryginalny plik. Wszystkie podglądy są pobierane przez chronioną uwierzytelnieniem trasę lokalną `/imaging-rpc/image`; pliki nie są udostępniane publicznie.
+
+### Ustawienia w Plugins
+
+Otwórz **Plugins** i stronę pakietu `dsh-imaging-plugin`. Formularz ustawień zapisuje konfigurację przez edytor DSH; po zapisie plugin jest przeładowywany, więc aktywne żądanie może zostać przerwane. Formularz nie przyjmuje sekretu — podajesz nazwę referencji, a dostępność poświadczenia jest tylko odczytywana z DSH.
+
 ## Zapis, prywatność i koszty
 
 - Prompt, parametry żądania, klucz w nagłówku `Authorization` i lokalne obrazy wejściowe w formie `data:` URL są wysyłane wyłącznie do skonfigurowanego endpointu QwenCloud. Zmiana `baseURL` kieruje dane pod inny adres.
@@ -203,19 +224,23 @@ imaging_models
 - DSH przechowuje dodatkowo znormalizowaną kopię jako załącznik w `$DSH_HOME/attachments`. Normalizacja może zmienić format lub wymiary kopii wyświetlanej w rozmowie.
 - Manifest historii zawiera prompt, parametry, ścieżki lokalne lub URL-e źródeł edycji, ścieżki wyników, metryki użycia i ostrzeżenia. Nie zawiera klucza API ani danych base64. Plik może zawierać prywatne opisy i ścieżki — usuń jego wiersze, jeśli chcesz je skasować; nie usuwa to plików obrazów.
 - Plugin nie wysyła telemetrii i nie kontaktuje się z innymi usługami poza skonfigurowanym API QwenCloud oraz pobraniem tymczasowego adresu obrazu wynikowego, jeśli usługa zwróci `url` zamiast `base64`.
-- Każde udane żądanie `imaging_generate` lub `imaging_edit` jest rozliczane przez QwenCloud zgodnie z cennikiem wybranego modelu i regionu. `imaging_status`, `imaging_models` i `imaging_history` nie wykonują płatnych żądań.
+- Każde udane żądanie `imaging_generate` lub `imaging_edit` — również uruchomione z galerii — jest rozliczane przez QwenCloud zgodnie z cennikiem wybranego modelu i regionu. `imaging_status`, `imaging_models`, `imaging_history` i samo wczytanie galerii nie wykonują płatnych żądań.
 - Po HTTP 429 plugin może ponowić żądanie maksymalnie `rateLimitRetries` razy, respektując nagłówek `Retry-After` i ograniczając oczekiwanie do 30 sekund. Odpowiedzi 5xx i limity czasu nie są ponawiane automatycznie, ponieważ żądanie mogło już zostać przyjęte i rozliczone.
 
-## Ograniczenia wersji 0.2.0
+## Ograniczenia wersji 0.3.0
 
 - Tylko żądania synchroniczne; nie ma trybu asynchronicznego QwenCloud.
-- Brak graficznego panelu ustawień w zakładce **Plugins**, przycisku w polu rozmowy i narzędzia do czyszczenia historii; konfiguracja jest w wierszu pluginu, a historię można edytować jako plik JSONL.
+- Galeria pokazuje najnowsze 20 wpisów i tylko pierwszy obraz każdego wpisu (z licznikiem pozostałych). Brak pełnoekranowego podglądu, porównywania i wyboru innego obrazu z wpisu do edycji.
+- Wpisy historii utworzone przed wersją 0.3.0 nie mają referencji załącznika DSH, więc ich podgląd ładuje oryginalny plik zamiast mniejszej wersji.
+- Brak narzędzia do czyszczenia historii z poziomu UI; wpisy można usuwać, edytując plik `manifest.jsonl`. Usunięcie wpisu nie usuwa plików obrazów.
+- Panel ustawień nie zarządza kluczem API — zmienia tylko referencję poświadczenia. Po zapisie plugin jest przeładowywany.
 - Brak automatycznych ponowień błędów 5xx i limitów czasu; ponawiany jest wyłącznie limit HTTP 429.
 - Edycja jest oparta na promptcie; brak masek, lokalnego inpaintingu i osobnego trybu zachowania twarzy.
-- Historia obejmuje tylko wywołania wykonane od wersji 0.2.0; wcześniejsze obrazy nie są automatycznie importowane.
+- Historia obejmuje tylko wywołania wykonane od wersji 0.2.0 (pierwszej wersji z manifestem); wcześniejsze obrazy nie są automatycznie importowane.
 - Wejście edycji jest ograniczone do 1–3 obrazów po 10 MiB. Publiczne URL-e muszą być osiągalne dla QwenCloud.
 - `imaging_status` sprawdza jedynie obecność poświadczenia; nie wykonuje płatnego żądania ani testu połączenia.
 - `promptExtendMode` i `enableThinking` dotyczą wyłącznie `imaging_generate`.
+- Techniczne komunikaty błędów zwracane przez Host lub API QwenCloud są wyświetlane po angielsku; etykiety interfejsu i komunikaty walidacji są tłumaczone.
 - Obsługiwane są wyłącznie modele `qwen-image-3.0` i `qwen-image-3.0-pro`.
 
 ## Rozwiązywanie problemów
@@ -233,24 +258,29 @@ imaging_models
 | HTTP 429 nadal po ponowieniach | Zmniejsz liczbę równoległych wywołań lub zwiększ `rateLimitRetries`; plugin przestrzega `Retry-After` do 30 sekund. |
 | HTTP 5xx lub limit czasu żądania | Zwiększ `timeoutMs` albo spróbuj ponownie ręcznie. Plugin nie ponawia takich żądań automatycznie. |
 | Pusta historia po aktualizacji | `imaging_history` pokazuje wyłącznie operacje wykonane od 0.2.0; sprawdź też dostęp do pliku historii w `imaging_status`. |
+| Brak panelu **Obrazy** lub sekcji ustawień na stronie Plugins | Sprawdź, czy pakiet 0.3.0 jest włączony w tym samym profilu i czy strona DSH została odświeżona po aktualizacji. |
+| Nie udało się zapisać ustawień w formularzu | Przeczytaj komunikat formularza; `configEditable` w `imaging_status` musi być `true`. Możesz też nadpisać wpis ręcznie w profilowym `cordis.patch.yml`. |
+| Brak podglądu w galerii mimo istniejącego pliku | Odśwież galerię i sprawdź, czy plik nadal istnieje pod ścieżką z manifestu; podglądy korzystają z chronionej trasy lokalnej DSH. |
 | Brak narzędzi `imaging_*` w nowej sesji | Czy pakiet jest włączony w **Plugins** w tym samym profilu, czy wersja DSH spełnia wymaganie i czy preset udostępnia narzędzia. |
 
 ## Rozwój
 
-Brak zależności i etapu budowania.
+Brak zależności npm i etapu budowania.
 
 ```bash
 npm test
 npm run check
 ```
 
-Testy używają lokalnego serwera HTTP i nie wywołują płatnego API QwenCloud. Pokrywają generowanie, edycję, dozwolone źródła obrazów, manifest historii, ponowienia 429, odpowiedzi 5xx oraz częściowe błędy zapisu.
+Testy używają lokalnego serwera HTTP i nie wywołują płatnego API QwenCloud. Pokrywają generowanie, edycję, dozwolone źródła obrazów, manifest historii, ponowienia 429, odpowiedzi 5xx, częściowe błędy zapisu, akcje galerii, trasę RPC oraz ładowanie bundle'a klienta i kompletność słowników.
 
 Struktura:
 
-- `index.js` — wejście Host: pięć narzędzi, walidacja, obrazy referencyjne, wywołanie API, zapis plików i załączników, manifest historii.
+- `index.js` — wejście Host: pięć narzędzi, walidacja, obrazy referencyjne, wywołanie API, zapis plików i załączników, manifest historii, usługa akcji galerii oraz chroniona trasa RPC.
+- `client.js` — gotowy bundle klienta: galeria **Obrazy**, formularz ustawień, ikona panelu; korzysta z React dostarczanego przez DSH.
 - `cordis.patch.yml` — domyślny wiersz pluginu i konfiguracja.
 - `test/smoke.mjs` — testy jednostkowe i integracyjne z lokalnym serwerem HTTP.
+- `test/client.mjs` — test ładowania bundle'a klienta, rejestracji slotów i kompletności tłumaczeń.
 - `locale/en.json`, `locale/pl.json`, `locale/zh.json` — metadane pluginu w UI.
 - `icon.svg` — ikona pluginu.
 

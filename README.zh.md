@@ -4,7 +4,7 @@
 
 **通过 QwenCloud Qwen Image 3.0 在 DeepSeek Harness（DSH）中生成和编辑图像。**
 
-直接在对话中根据文字描述生成图像，也可以编辑现有照片或插画。模型调用 `imaging_generate` 或 `imaging_edit`；结果保存在本地、写入本地历史，并作为图像显示在聊天中。
+直接在对话中根据文字描述生成图像，也可以编辑现有照片或插画。模型调用 `imaging_generate` 或 `imaging_edit`；结果保存在本地、写入本地历史，并作为图像显示在聊天中。你还可以在侧边栏的 **图像** 画廊中查看、再次运行和编辑结果。
 
 这是一个社区插件，不是 DeepSeek 或 QwenCloud 官方项目。
 
@@ -16,10 +16,13 @@
 - **两个模型**：`qwen-image-3.0`（默认，标准版）和 `qwen-image-3.0-pro`（质量更高，费用也更高）。
 - **本地保存与预览**：原始字节保存到 `$DSH_HOME/imaging`，规范化副本作为 DSH 图像附件返回，并在对话中可见。
 - **历史**：成功的生成和编辑记录追加到 `$DSH_HOME/imaging/manifest.jsonl`；`imaging_history` 返回最近的记录，不调用 API。
+- **侧边栏画廊**：**图像** 面板显示最近 20 条历史记录，包含预览、提示词和元数据。可在卡片上复制提示词、再次运行操作，或对记录中的第一张图像执行编辑。
+- **在插件页面配置**：`dsh-imaging-plugin` 的插件页面提供设置表单，可修改端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限。保存通过 DSH 配置编辑器完成，并会重新加载插件。
 - **质量参数**：`imaging_generate` 支持 `promptExtendMode`（`direct`/`agent`）和 `enableThinking`；两个工具都接受尺寸、图像数量、负向提示词、随机种子和水印参数。
 - **DSH 凭据**：每次调用时从 DSH 凭据库读取 `QWENCLOUD_API_KEY`；也可在配置中更改引用名称。密钥绝不会出现在工具结果、历史或配置中。
 - **容错**：对 HTTP 429 进行有限次数的重试。5xx 和超时不会自动重试，以避免重复计费。如果文件或附件之一保存失败，另一份可用结果仍会保留。
-- **无运行时依赖**：仅使用 Node.js 内置模块，无需构建步骤。
+- **无 npm 运行时依赖**：Host 仅使用 Node.js 内置模块，客户端使用 DSH 提供的 React；无需构建步骤。
+- **三种界面语言**：英语、波兰语和中文。如果 DSH 语言目录中还没有波兰语，插件会以英语作为回退注册 `pl` 语言。
 
 默认端点为 `https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations`（法兰克福）。Qwen Image 3.0 可在部署范围为 **Global** 的 QwenCloud 工作区中使用，不提供仅限欧盟（EU）范围的服务。
 
@@ -80,7 +83,9 @@ plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh
 
 配置不包含明文 API 密钥字段。更改凭据库中的密钥后，下一次工具调用立即生效，无需重启。如果 QwenCloud provider 使用其他引用名称，请设置 `apiKeyEnv`。
 
-要更改端点、模型或其他字段，请在 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 中添加覆盖 `id: dsh-imaging` 的条目并写入完整配置——覆盖会替换该行的整个配置。例如：
+在 0.3.0 中，打开 **插件** → `dsh-imaging-plugin`，使用设置表单修改端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限。保存通过 DSH 配置编辑器完成，并会重新加载插件。表单不接受明文 API 密钥；密钥保留在 DSH 凭据库中，表单只显示指定引用是否可用。
+
+也可以在 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 中手动添加覆盖 `id: dsh-imaging` 的条目并写入完整配置——覆盖会替换该行的整个配置。例如：
 
 ```yaml
 - id: dsh-imaging
@@ -93,7 +98,7 @@ plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh
     rateLimitRetries: 2
 ```
 
-0.2.0 版本没有 Plugin Manager 配置面板。保存后重新加载插件。不要在配置文件中写入 API 密钥。
+不要在配置文件中写入 API 密钥。更改 `outputDir` 不会移动旧文件或历史记录。
 
 ## 使用
 
@@ -194,6 +199,22 @@ imaging_status
 imaging_models
 ```
 
+### 侧边栏画廊
+
+在左侧栏选择 **图像**。画廊会加载清单中最新的 20 条记录和后端状态；按 **刷新** 可重新加载，返回 DSH 窗口时也会自动刷新。
+
+每张卡片显示记录中第一张图像的预览（有多个结果时显示数量）、操作类型、日期、模型、尺寸和提示词。可用操作：
+
+- **复制提示词**：把提示词复制到剪贴板。
+- **再次生成** 或 **再次运行编辑**：用记录中的提示词和设置重新运行。不会沿用已保存的随机种子，因此会生成新的变体；结果加入历史和画廊。
+- **编辑此图像**：展开指令输入框，并以记录中的第一张图像为输入创建一条新的编辑记录。
+
+画廊操作由 Host 直接调用 QwenCloud API，不经过对话模型。每次成功运行都会按 QwenCloud 价格计费。如果记录包含 DSH 附件引用，预览使用 DSH 生成的小尺寸版本；较旧记录则加载原始文件。所有预览都通过需要身份验证的本地路由 `/imaging-rpc/image` 加载，不会公开文件。
+
+### 插件页面设置
+
+打开 **插件** 中的 `dsh-imaging-plugin` 页面。设置表单通过 DSH 配置编辑器保存配置；保存后会重新加载插件，正在进行的请求可能被中断。表单不接收密钥，只填写凭据引用名称；凭据是否可用仅从 DSH 读取。
+
 ## 保存、隐私与费用
 
 - 提示词、请求参数、`Authorization` 头中的密钥，以及以 `data:` URL 形式发送的本地输入图像，只会发送到已配置的 QwenCloud 端点。更改 `baseURL` 会将数据发往其他地址。
@@ -203,19 +224,23 @@ imaging_models
 - DSH 还会在 `$DSH_HOME/attachments` 中保存规范化副本作为附件。规范化可能改变对话中所显示副本的格式或尺寸。
 - 历史清单包含提示词、参数、编辑来源的本地路径或 URL、结果路径、用量指标和警告。它不包含 API 密钥或 base64 数据。该文件可能包含私人描述和路径；如要清除，请删除对应行，这不会删除图像文件。
 - 插件不发送遥测，不联系已配置 QwenCloud API 以外的其他服务；仅当服务返回 `url` 而不是 `base64` 时，下载临时结果图像地址。
-- 每次成功的 `imaging_generate` 或 `imaging_edit` 请求均由 QwenCloud 按所选模型与区域的价格计费。`imaging_status`、`imaging_models` 和 `imaging_history` 不会发出付费请求。
+- 每次成功的 `imaging_generate` 或 `imaging_edit` 请求——包括从画廊发起的操作——均由 QwenCloud 按所选模型与区域的价格计费。`imaging_status`、`imaging_models`、`imaging_history` 以及仅加载画廊都不会发出付费请求。
 - 遇到 HTTP 429 时，插件最多重试 `rateLimitRetries` 次，遵守 `Retry-After` 响应头，并将等待时间限制为 30 秒。5xx 响应和超时不会自动重试，因为请求可能已经被接受并计费。
 
-## 0.2.0 版本的限制
+## 0.3.0 版本的限制
 
 - 仅支持同步请求；未实现 QwenCloud 异步模式。
-- **插件**页面没有图形化设置面板，对话输入框没有按钮，也没有历史清理工具；配置位于插件行，历史可以按 JSONL 文件编辑。
+- 画廊显示最近 20 条记录，并且每条只显示第一张图像（附带其余图像数量）。没有全屏预览、对比，也不能选择同一记录中的其他图像进行编辑。
+- 0.3.0 之前创建的历史记录没有 DSH 附件引用，因此预览会加载原始文件，而不是较小版本。
+- UI 没有清理历史的工具；可以编辑 `manifest.jsonl` 删除记录。删除记录不会删除图像文件。
+- 设置面板不管理 API 密钥，只更改凭据引用。保存后会重新加载插件。
 - 5xx 错误和超时不会自动重试；只有 HTTP 429 会重试。
 - 编辑基于提示词；不支持蒙版、本地局部重绘或专门的人脸保持模式。
-- 历史仅包含从 0.2.0 开始执行的调用；之前的图像不会自动导入。
+- 历史仅包含从 0.2.0 开始执行的调用（这是首个带有清单的版本）；之前的图像不会自动导入。
 - 编辑输入限制为 1–3 张图像，每张 10 MiB。公开 URL 必须可被 QwenCloud 访问。
 - `imaging_status` 只检查凭据是否存在，不发起付费请求或连接测试。
 - `promptExtendMode` 和 `enableThinking` 仅适用于 `imaging_generate`。
+- Host 或 QwenCloud API 返回的技术错误消息以英语显示；界面标签和表单校验消息已翻译。
 - 仅支持 `qwen-image-3.0` 和 `qwen-image-3.0-pro` 两个模型。
 
 ## 故障排查
@@ -233,24 +258,29 @@ imaging_models
 | 重试后仍然 HTTP 429 | 减少并行调用数量或增大 `rateLimitRetries`；插件遵守 `Retry-After`，最多等待 30 秒。 |
 | HTTP 5xx 或请求超时 | 增大 `timeoutMs` 或手动重试。插件不会自动重试这类请求。 |
 | 更新后历史为空 | `imaging_history` 只显示 0.2.0 之后执行的操作；同时在 `imaging_status` 中检查历史文件是否可访问。 |
+| 看不到 **图像** 面板或插件页面的设置区 | 检查同一 profile 中是否已启用 0.3.0 包，并在升级后刷新 DSH 页面。 |
+| 无法在表单中保存设置 | 查看表单中的错误消息；`imaging_status` 中的 `configEditable` 必须为 `true`。也可以在 profile 的 `cordis.patch.yml` 中手动覆盖该行。 |
+| 文件存在但画廊没有预览 | 刷新画廊，并检查清单中的路径在磁盘上是否仍存在；预览通过受保护的本地 DSH 路由加载。 |
 | 新会话中看不到 `imaging_*` 工具 | 检查 **插件** 页面中同一 profile 下的包是否已启用、DSH 版本是否满足要求，以及 preset 是否提供工具。 |
 
 ## 开发
 
-无依赖、无构建步骤。
+无 npm 依赖、无构建步骤。
 
 ```bash
 npm test
 npm run check
 ```
 
-测试使用本地 HTTP 服务器，不会调用付费 QwenCloud API。覆盖生成、编辑、允许的图像来源、历史清单、429 重试、5xx 响应以及部分保存失败。
+测试使用本地 HTTP 服务器，不会调用付费 QwenCloud API。覆盖生成、编辑、允许的图像来源、历史清单、429 重试、5xx 响应、部分保存失败、画廊操作、RPC 路由，以及客户端 bundle 的加载和词典完整性。
 
 结构：
 
-- `index.js`：Host 入口；五个工具、校验、参考图像、API 调用、文件和附件保存、历史清单。
+- `index.js`：Host 入口；五个工具、校验、参考图像、API 调用、文件和附件保存、历史清单、画廊操作服务和受保护的 RPC 路由。
+- `client.js`：预构建客户端 bundle；**图像** 画廊、设置表单和侧边栏图标，使用 DSH 提供的 React。
 - `cordis.patch.yml`：默认插件行和配置。
 - `test/smoke.mjs`：基于本地 HTTP 服务器的单元和集成测试。
+- `test/client.mjs`：客户端 bundle 加载、slot 注册和翻译完整性测试。
 - `locale/en.json`、`locale/pl.json`、`locale/zh.json`：UI 中的插件元数据。
 - `icon.svg`：插件图标。
 
