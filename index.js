@@ -1,5 +1,6 @@
 /** Host tools for image generation and editing through pluggable image-provider adapters. */
 
+import { spawn } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, realpathSync } from 'node:fs'
 import { appendFile, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
@@ -1626,6 +1627,43 @@ function toolsForService(service) {
   ]
 }
 
+/** Platform command used to reveal a saved image in the system file manager. */
+export function revealFileCommand(filePath, platform = process.platform) {
+  const target = resolve(filePath)
+  if (platform === 'win32') return { command: 'explorer.exe', args: ['/select,', target] }
+  if (platform === 'darwin') return { command: 'open', args: ['-R', target] }
+  if (platform === 'linux') return { command: 'xdg-open', args: [dirname(target)] }
+  return null
+}
+
+function revealFileInFileManager(filePath) {
+  const spec = revealFileCommand(filePath)
+  if (!spec) {
+    return Promise.reject(new Error(`Showing a file in the file manager is not supported on ${process.platform}`))
+  }
+  return new Promise((resolvePromise, reject) => {
+    let settled = false
+    let child
+    try {
+      child = spawn(spec.command, spec.args, { detached: true, stdio: 'ignore' })
+    } catch (error) {
+      reject(error)
+      return
+    }
+    child.once('error', error => {
+      if (settled) return
+      settled = true
+      reject(error)
+    })
+    child.once('spawn', () => {
+      if (settled) return
+      settled = true
+      child.unref()
+      resolvePromise()
+    })
+  })
+}
+
 function configurationAvailable(ctx) {
   const entry = ctx?.fiber?.entry
   const editor = optionalService(ctx, 'configEditor')
@@ -1879,6 +1917,47 @@ export function createImagingService(ctx, rawConfig = {}) {
       }
     },
 
+    async revealHistoryImage(entryId, imageIndex) {
+      const entry = await findHistoryEntry(String(entryId ?? ''))
+      if (!entry) {
+        const error = new Error('History entry not found')
+        error.status = 404
+        throw error
+      }
+      const images = Array.isArray(entry.images) ? entry.images : []
+      if (!Number.isInteger(imageIndex) || imageIndex < 0 || imageIndex >= images.length) {
+        const error = new Error('History image index is out of range')
+        error.status = 404
+        throw error
+      }
+      const image = images[imageIndex]
+      if (!image || typeof image.path !== 'string' || !existsSync(image.path)) {
+        const error = new Error('Selected history image is not available on disk')
+        error.status = 404
+        throw error
+      }
+      let info
+      try {
+        info = await stat(image.path)
+      } catch {
+        const error = new Error('Selected history image is not available on disk')
+        error.status = 404
+        throw error
+      }
+      if (!info.isFile()) {
+        const error = new Error('Selected history image is not a regular file')
+        error.status = 404
+        throw error
+      }
+      await revealFileInFileManager(image.path)
+      return {
+        revealed: true,
+        entryId: entry.id,
+        imageIndex,
+        fileName: typeof image.fileName === 'string' ? image.fileName : '',
+      }
+    },
+
     async settings() {
       const status = await service.status()
       const credentials = optionalService(ctx, 'credentials')
@@ -2021,6 +2100,8 @@ export async function handleImagingRpc(service, endpoint, payload, exec = {}) {
       return service.deleteHistory(String(input.entryId ?? ''), { deleteFiles: input.deleteFiles === true })
     case 'history/unhide':
       return service.unhideHistory(String(input.entryId ?? ''))
+    case 'history/reveal':
+      return service.revealHistoryImage(String(input.entryId ?? ''), Number(input.imageIndex ?? 0))
     case 'config/get':
       return service.settings()
     case 'config/save':

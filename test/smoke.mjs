@@ -18,6 +18,7 @@ import {
   normalizeSize,
   providerMetadata,
   readHistory,
+  revealFileCommand,
   resolveApiKey,
   resolveReferenceImages,
   sniffMediaType,
@@ -42,6 +43,15 @@ assert.equal(normalizeSize('auto'), 'auto')
 assert.equal(normalizeSize(undefined), '1024x1024')
 assert.equal(normalizeSearchText('  Święta Łódź  '), 'swieta lodz')
 assert.equal(normalizeSearchText('ŚWIĘTA'), 'swieta')
+const revealWin = revealFileCommand('image.png', 'win32')
+assert.equal(revealWin.command, 'explorer.exe')
+assert.equal(revealWin.args[0], '/select,')
+assert.match(revealWin.args[1], /image\.png$/)
+const revealMac = revealFileCommand('image.png', 'darwin')
+assert.equal(revealMac.command, 'open')
+assert.deepEqual(revealMac.args[0], '-R')
+assert.match(revealMac.args[1], /image\.png$/)
+assert.equal(revealFileCommand('image.png', 'plan9'), null)
 assert.equal(normalizeSize('2048x512'), '2048x512')
 assert.throws(() => normalizeSize('huge'), /WIDTHxHEIGHT/)
 assert.throws(() => normalizeSize('256x256'), /262144/)
@@ -563,6 +573,8 @@ try {
   assert.equal(previewCalls.length, 1)
   assert.equal(previewCalls[0].target.maxImageBytes, 512 * 1024)
   await assert.rejects(service.historyImage('missing-entry', 0), /History entry not found/)
+  await assert.rejects(service.revealHistoryImage('missing-entry', 0), /History entry not found/)
+  await assert.rejects(service.revealHistoryImage(value.historyId, 99), /out of range/)
 
   const rerunEdit = await service.rerunHistory(editValue.historyId, { signal: new AbortController().signal })
   assert.equal(requests.length, 6)

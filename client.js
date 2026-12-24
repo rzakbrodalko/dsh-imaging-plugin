@@ -80,6 +80,17 @@ window.__ModuleLoader__.load({
       'Images in this record': 'Images in this record',
       'View image {index} of {count}': 'View image {index} of {count}',
       'Image {current} of {total}': 'Image {current} of {total}',
+      'Copy image': 'Copy image',
+      'Copying…': 'Copying…',
+      'Image copied to clipboard.': 'Image copied to clipboard.',
+      'Could not copy image: {error}': 'Could not copy image: {error}',
+      'Show in folder': 'Show in folder',
+      'Opening folder…': 'Opening folder…',
+      'Could not show in folder: {error}': 'Could not show in folder: {error}',
+      'Download original': 'Download original',
+      'Downloading…': 'Downloading…',
+      'Download started.': 'Download started.',
+      'Could not download image: {error}': 'Could not download image: {error}',
       'Local image storage: {size} ({count} files)': 'Local image storage: {size} ({count} files)',
       'Search': 'Search',
       'Search prompts…': 'Search prompts…',
@@ -211,6 +222,17 @@ window.__ModuleLoader__.load({
       'Images in this record': '此记录中的图像',
       'View image {index} of {count}': '查看第 {index} 张图像（共 {count} 张）',
       'Image {current} of {total}': '第 {current} 张，共 {total} 张',
+      'Copy image': '复制图像',
+      'Copying…': '正在复制…',
+      'Image copied to clipboard.': '图像已复制到剪贴板。',
+      'Could not copy image: {error}': '无法复制图像：{error}',
+      'Show in folder': '在文件夹中显示',
+      'Opening folder…': '正在打开文件夹…',
+      'Could not show in folder: {error}': '无法在文件夹中显示：{error}',
+      'Download original': '下载原始图像',
+      'Downloading…': '正在下载…',
+      'Download started.': '已开始下载。',
+      'Could not download image: {error}': '无法下载图像：{error}',
       'Local image storage: {size} ({count} files)': '本地图像存储：{size}（{count} 个文件）',
       'Search': '搜索',
       'Search prompts…': '搜索提示词…',
@@ -343,11 +365,15 @@ window.__ModuleLoader__.load({
 .dsh-imaging-inset{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:12px;display:flex;flex-direction:column;gap:8px}
 .dsh-imaging-viewer-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(0,0,0,.72)}
 .dsh-imaging-viewer{display:flex;flex-direction:column;gap:10px;width:min(94vw,1100px);max-height:92vh;padding:12px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 24px 70px rgba(0,0,0,.35)}
-.dsh-imaging-viewer-top{display:flex;align-items:center;gap:12px}
+.dsh-imaging-viewer-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dsh-imaging-viewer-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
 .dsh-imaging-viewer-count{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.dsh-imaging-viewer-close{appearance:none;margin-left:auto;width:30px;height:30px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:20px;line-height:1;cursor:pointer}
+.dsh-imaging-viewer-close{appearance:none;width:30px;height:30px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:20px;line-height:1;cursor:pointer}
 .dsh-imaging-viewer-close:hover,.dsh-imaging-viewer-nav:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l2))}
 .dsh-imaging-viewer-close:focus-visible,.dsh-imaging-viewer-nav:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-viewer-status{margin:0;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dsh-imaging-viewer-status.is-error{color:var(--dsw-alias-state-error-primary)}
+.dsh-imaging-viewer-status.is-success{color:var(--dsw-alias-state-success-primary)}
 .dsh-imaging-viewer-stage{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:hidden;border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
 .dsh-imaging-viewer-img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(92vh - 150px);object-fit:contain}
 .dsh-imaging-viewer-nav{position:absolute;top:50%;transform:translateY(-50%);appearance:none;width:36px;height:52px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:26px;line-height:1;cursor:pointer}
@@ -391,6 +417,61 @@ window.__ModuleLoader__.load({
         throw new Error('Clipboard is unavailable')
       }
       await globalThis.navigator.clipboard.writeText(text)
+    }
+
+    async function fetchImageBlob(url) {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const blob = await response.blob()
+      if (!blob || blob.size === 0) throw new Error('the image response is empty')
+      return blob
+    }
+
+    async function toPngClipboardBlob(blob) {
+      if (blob.type === 'image/png') return blob
+      if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+        throw new Error('image conversion is unavailable')
+      }
+      const bitmap = await createImageBitmap(blob)
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const context = canvas.getContext('2d')
+        if (!context) throw new Error('image conversion is unavailable')
+        context.drawImage(bitmap, 0, 0)
+        return await new Promise((resolve, reject) => {
+          canvas.toBlob(result => result ? resolve(result) : reject(new Error('could not encode the image as PNG')), 'image/png')
+        })
+      } finally {
+        if (typeof bitmap.close === 'function') bitmap.close()
+      }
+    }
+
+    async function copyImageFromUrl(url) {
+      if (!globalThis.navigator?.clipboard || typeof globalThis.navigator.clipboard.write !== 'function'
+        || typeof globalThis.ClipboardItem !== 'function') {
+        throw new Error('image clipboard is unavailable; use Download original or Show in folder instead')
+      }
+      const source = await fetchImageBlob(url)
+      const png = await toPngClipboardBlob(source)
+      await globalThis.navigator.clipboard.write([new globalThis.ClipboardItem({ 'image/png': png })])
+    }
+
+    async function downloadImageFromUrl(url, fileName) {
+      const blob = await fetchImageBlob(url)
+      const objectUrl = URL.createObjectURL(blob)
+      try {
+        const link = document.createElement('a')
+        link.href = objectUrl
+        link.download = String(fileName || 'image').split(/[\\/]/).pop() || 'image'
+        link.style.display = 'none'
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 5000)
+      }
     }
 
     function imageUrl(entryId, index, preview = false) {
@@ -552,12 +633,14 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ImageViewer({ entry, initialIndex, t, onClose }) {
+    function ImageViewer({ entry, initialIndex, call, t, onClose }) {
       const images = Array.isArray(entry.images) ? entry.images : []
       const availableImages = images
         .map((image, index) => ({ image, index }))
         .filter(item => item.image && item.image.exists && typeof item.image.path === 'string')
       const [imageIndex, setImageIndex] = useState(initialIndex)
+      const [busyAction, setBusyAction] = useState('')
+      const [actionMessage, setActionMessage] = useState(null)
 
       useEffect(() => {
         const onKeyDown = event => {
@@ -579,6 +662,10 @@ window.__ModuleLoader__.load({
         return () => window.removeEventListener('keydown', onKeyDown)
       }, [availableImages, imageIndex, onClose])
 
+      useEffect(() => {
+        setActionMessage(null)
+      }, [imageIndex])
+
       const position = availableImages.findIndex(item => item.index === imageIndex)
       const current = position >= 0 ? availableImages[position] : availableImages[0]
       if (!current) return null
@@ -587,6 +674,50 @@ window.__ModuleLoader__.load({
         if (availableImages.length < 2) return
         const next = (currentPosition + step + availableImages.length) % availableImages.length
         setImageIndex(availableImages[next].index)
+      }
+
+      const copyImage = async () => {
+        if (busyAction) return
+        setBusyAction('copy')
+        setActionMessage(null)
+        try {
+          await copyImageFromUrl(imageUrl(entry.id, current.index))
+          setActionMessage({ tone: 'success', text: t('Image copied to clipboard.') })
+        } catch (err) {
+          setActionMessage({ tone: 'error', text: t('Could not copy image: {error}', { error: errorText(err) }) })
+        } finally {
+          setBusyAction('')
+        }
+      }
+
+      const showInFolder = async () => {
+        if (busyAction) return
+        setBusyAction('reveal')
+        setActionMessage(null)
+        try {
+          await call('history/reveal', { entryId: entry.id, imageIndex: current.index })
+        } catch (err) {
+          setActionMessage({ tone: 'error', text: t('Could not show in folder: {error}', { error: errorText(err) }) })
+        } finally {
+          setBusyAction('')
+        }
+      }
+
+      const downloadOriginal = async () => {
+        if (busyAction) return
+        setBusyAction('download')
+        setActionMessage(null)
+        try {
+          await downloadImageFromUrl(
+            imageUrl(entry.id, current.index),
+            current.image.fileName || `image-${current.index + 1}`,
+          )
+          setActionMessage({ tone: 'success', text: t('Download started.') })
+        } catch (err) {
+          setActionMessage({ tone: 'error', text: t('Could not download image: {error}', { error: errorText(err) }) })
+        } finally {
+          setBusyAction('')
+        }
       }
 
       return h('div', {
@@ -601,6 +732,26 @@ window.__ModuleLoader__.load({
         },
           h('div', { className: 'dsh-imaging-viewer-top' },
             h('span', { className: 'dsh-imaging-viewer-count' }, t('Image {current} of {total}', { current: currentPosition + 1, total: availableImages.length })),
+            h('div', { className: 'dsh-imaging-viewer-actions' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-imaging-btn',
+                disabled: Boolean(busyAction),
+                onClick: copyImage,
+              }, busyAction === 'copy' ? t('Copying…') : t('Copy image')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-imaging-btn',
+                disabled: Boolean(busyAction),
+                onClick: showInFolder,
+              }, busyAction === 'reveal' ? t('Opening folder…') : t('Show in folder')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-imaging-btn',
+                disabled: Boolean(busyAction),
+                onClick: downloadOriginal,
+              }, busyAction === 'download' ? t('Downloading…') : t('Download original')),
+            ),
             h('button', {
               type: 'button',
               className: 'dsh-imaging-viewer-close',
@@ -610,6 +761,9 @@ window.__ModuleLoader__.load({
               onClick: onClose,
             }, '×'),
           ),
+          actionMessage
+            ? h('p', { className: `dsh-imaging-viewer-status is-${actionMessage.tone}`, role: 'status' }, actionMessage.text)
+            : null,
           h('div', { className: 'dsh-imaging-viewer-stage' },
             availableImages.length > 1
               ? h('button', {
@@ -1002,6 +1156,7 @@ window.__ModuleLoader__.load({
             key: `${viewer.entry.id}:${viewer.imageIndex}`,
             entry: viewer.entry,
             initialIndex: viewer.imageIndex,
+            call,
             t,
             onClose: () => setViewer(null),
           })

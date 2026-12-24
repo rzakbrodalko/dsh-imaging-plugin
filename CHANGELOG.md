@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.0-rc.2] - 2026-12-24
+
+### Added
+
+- **Copy image** in the image viewer: copies the original image to the system clipboard (converting to PNG when needed) so it can be pasted directly into WhatsApp, Messenger, Teams, or another app.
+- **Show in folder** in the image viewer: opens the system file manager with the saved original image selected on Windows and macOS, or its containing folder on Linux. Uses a host-side command limited to a manifest record's saved image path.
+- **Download original** in the image viewer: saves the original image through the browser download flow.
+- **`history/reveal` RPC endpoint** and platform reveal-command helper for the file-manager action.
+
+### Changed
+
+- README and Chinese README document the new viewer actions, clipboard limitations, download location control, and remote/headless-host caveat for showing a file in a folder.
+
+### Fixed
+
+- The gallery no longer leaves users to find saved images by filename in `$DSH_HOME/imaging` when they want to send or inspect a result; the viewer now provides direct copy, reveal, and download actions.
+
 ## [1.0.0-rc.1] - 2026-12-24
 
 First release candidate for the stable 1.0 line. The `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that compatibility promise.
