@@ -54,7 +54,7 @@ For QwenCloud, the default Frankfurt endpoint is `https://eu-central-1.maas.qwen
 Install the package through **Plugins → Add plugin** and use the package spec:
 
 ```text
-dsh-imaging-plugin@0.4.0
+dsh-imaging-plugin@0.4.1
 ```
 
 The equivalent agent operation is `plugin_manager` with `action: "install_bundle"` and that spec as `target`. Installation is profile-wide and survives restart.
@@ -67,7 +67,7 @@ Install from npm with one command:
 dsh plugin --profile web add dsh-imaging-plugin
 ```
 
-The package is also available as `dsh-imaging-plugin@0.4.0` when an exact version is required. In Desktop, use **Plugins → Add plugin**; the same package is published to npm.
+The package is also available as `dsh-imaging-plugin@0.4.1` when an exact version is required. In Desktop, use **Plugins → Add plugin**; the same package is published to npm.
 
 ### From GitHub
 
@@ -120,7 +120,7 @@ The configuration has no field for a literal API key. Use the write-only API key
 
 The default QwenCloud reference is dedicated to this plugin (`QWENCLOUD_IMAGE_API_KEY`) and does not have to match the QwenCloud chat provider. The `openai` adapter defaults to `OPENAI_API_KEY`. Versions before 0.3.2 used `QWENCLOUD_API_KEY` for QwenCloud; that stored credential is left untouched. After upgrading an existing install, either enter the key for the dedicated reference on the settings page or set `apiKeyEnv` to `QWENCLOUD_API_KEY` if you intentionally want to share it.
 
-In version 0.4.0, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
+In version 0.4.1, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
 
 You can also change the provider and other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
@@ -265,7 +265,7 @@ imaging_models
 
 Select **Imaging** in the left sidebar. The gallery loads the latest 20 manifest records and the current backend status; **Refresh** reloads them, and returning to the DSH window refreshes the view automatically.
 
-Each card shows a preview of the first image of the record (with a count when there are more results), the operation kind, date, model, size, and prompt. Available actions:
+Each card shows a preview of the first available image of the record (with a count when there are more results), the operation kind, date, model, size, and prompt. When a record has multiple images, a thumbnail strip shows every available result. Click the main preview or any thumbnail to open the original image in the in-app viewer; use the previous/next controls or the Left/Right arrow keys to move between images, and close it with Escape, the close button, or a click outside the image. Available actions:
 
 - **Copy prompt** — copies the prompt to the clipboard.
 - **Generate again** or **Run edit again** — reruns the record's prompt and settings when the current provider matches. The saved seed is not carried over, so a new variation is created; the result is added to history and the gallery.
@@ -294,13 +294,13 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 - Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by the active provider according to its pricing. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
 - After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Limitations of version 0.4.0
+## Limitations of version 0.4.1
 
 - Synchronous requests only; asynchronous provider modes are not implemented.
 - The OpenAI Images adapter is covered by local mock-server tests, not by a live OpenAI API call in this workspace. Model-specific support for editing and multiple inputs depends on the selected OpenAI model or compatible gateway.
 - Editing through the OpenAI adapter requires local image files; public edit URLs are supported only by the QwenCloud adapter.
 - History rerun/edit actions require the active provider to match the record's provider.
-- The gallery shows the latest 20 records and only the first image of each record (with a count of the others). There is no fullscreen preview, comparison, or choice of another image from a record for editing.
+- The gallery shows the latest 20 records. Multi-image records expose every available image through thumbnails and the in-app viewer, one image at a time. There is no side-by-side comparison, and **Edit this image** still uses the first image only.
 - Records created before 0.3.0 have no DSH attachment reference, so their preview loads the original file rather than the smaller variant.
 - There is no history cleanup tool in the UI; edit `manifest.jsonl` to remove records. Removing a record does not delete image files.
 - The API key field is write-only; the full stored key is never displayed. Saving or clearing it applies to every feature that uses the same DSH credential reference.
@@ -331,7 +331,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 | HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
 | HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
 | Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
-| The **Imaging** panel or the settings section is missing | Check that the 0.4.0 package is enabled in the same profile and refresh the DSH page after updating. |
+| The **Imaging** panel or the settings section is missing | Check that the 0.4.1 package is enabled in the same profile and refresh the DSH page after updating. |
 | Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
 | API key could not be saved or cleared | Read the form message; credential storage must be available in the current profile and the configured `apiKeyEnv` reference must be valid. |
 | The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |

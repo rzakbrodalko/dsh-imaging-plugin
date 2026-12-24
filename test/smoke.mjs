@@ -27,6 +27,7 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2ZQAAAABJRU5ErkJggg==',
   'base64',
 )
+const PNG_SECOND = Buffer.concat([PNG, Buffer.from([0])])
 const SECRET = 'sk-test-only-never-return-this'
 
 assert.equal(apiEndpoint('https://eu-central-1.maas.qwencloudapi.com/compatible-mode'), 'https://eu-central-1.maas.qwencloudapi.com/compatible-mode/v1/images/generations')
@@ -167,11 +168,12 @@ const server = createServer(async (request, response) => {
   for await (const chunk of request) chunks.push(chunk)
   const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   requests.push({ url: request.url, method: request.method, headers: request.headers, payload })
+  const images = payload.n === 2 ? [PNG, PNG_SECOND] : [PNG]
   response.writeHead(200, { 'content-type': 'application/json', 'x-request-id': 'req_test' })
   response.end(JSON.stringify({
     created: 1,
-    data: [{ b64_json: PNG.toString('base64') }],
-    usage: { output_image_count: 1, output_width: 1, output_height: 1 },
+    data: images.map(buffer => ({ b64_json: buffer.toString('base64') })),
+    usage: { output_image_count: images.length, output_width: 1, output_height: 1 },
   }))
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -578,6 +580,23 @@ try {
     assert.equal(previewCalls.length, 2)
     const rpcMissing = await fetch(`${rpcBase}/image?id=missing-entry&index=0`)
     assert.equal(rpcMissing.status, 404)
+
+    const multi = await generate.execute(
+      { prompt: 'a two-image generation', n: 2, name: 'multi' },
+      { signal: new AbortController().signal },
+    )
+    assert.equal(multi.images.length, 2)
+    assert.notEqual(multi.images[0].path, multi.images[1].path)
+    assert.deepEqual(await service.historyImage(multi.historyId, 1).then(image => image.buffer), PNG_SECOND)
+    const rpcSecond = await fetch(`${rpcBase}/image?id=${encodeURIComponent(multi.historyId)}&index=1`)
+    assert.equal(rpcSecond.status, 200)
+    assert.equal(rpcSecond.headers.get('content-type'), 'image/png')
+    assert.deepEqual(Buffer.from(await rpcSecond.arrayBuffer()), PNG_SECOND)
+    const rpcSecondPreview = await fetch(`${rpcBase}/image?id=${encodeURIComponent(multi.historyId)}&index=1&preview=1`)
+    assert.equal(rpcSecondPreview.status, 200)
+    const rpcOutOfRange = await fetch(`${rpcBase}/image?id=${encodeURIComponent(multi.historyId)}&index=2`)
+    assert.equal(rpcOutOfRange.status, 404)
+    await assert.rejects(service.historyImage(multi.historyId, 2), /out of range/)
   } finally {
     await new Promise(resolve => rpcServer.close(resolve))
   }

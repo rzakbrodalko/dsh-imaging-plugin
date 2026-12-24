@@ -72,6 +72,13 @@ window.__ModuleLoader__.load({
       'Configuration cannot be saved in this profile because the configuration editor is unavailable.': 'Configuration cannot be saved in this profile because the configuration editor is unavailable.',
       'Configure the image provider, model, endpoint, and retry policy.': 'Configure the image provider, model, endpoint, and retry policy.',
       'Open full image': 'Open full image',
+      'Image viewer': 'Image viewer',
+      'Close image viewer': 'Close image viewer',
+      'Previous image': 'Previous image',
+      'Next image': 'Next image',
+      'Images in this record': 'Images in this record',
+      'View image {index} of {count}': 'View image {index} of {count}',
+      'Image {current} of {total}': 'Image {current} of {total}',
       'Preview of {prompt}': 'Preview of {prompt}',
       'Request failed.': 'Request failed.',
       'Request failed ({status}).': 'Request failed ({status}).',
@@ -161,6 +168,13 @@ window.__ModuleLoader__.load({
       'Configuration cannot be saved in this profile because the configuration editor is unavailable.': '此 profile 的配置编辑器不可用，无法保存配置。',
       'Configure the image provider, model, endpoint, and retry policy.': '配置图像提供商、模型、端点和重试策略。',
       'Open full image': '打开完整图像',
+      'Image viewer': '图像查看器',
+      'Close image viewer': '关闭图像查看器',
+      'Previous image': '上一张',
+      'Next image': '下一张',
+      'Images in this record': '此记录中的图像',
+      'View image {index} of {count}': '查看第 {index} 张图像（共 {count} 张）',
+      'Image {current} of {total}': '第 {current} 张，共 {total} 张',
       'Preview of {prompt}': '{prompt} 的预览',
       'Request failed.': '请求失败。',
       'Request failed ({status}).': '请求失败（{status}）。',
@@ -209,9 +223,15 @@ window.__ModuleLoader__.load({
 .dsh-imaging-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 .dsh-imaging-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .dsh-imaging-media{position:relative;aspect-ratio:1/1;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:12px;overflow:hidden;text-align:center;padding:10px;box-sizing:border-box}
-.dsh-imaging-media a{display:block;width:100%;height:100%}
+.dsh-imaging-open{appearance:none;display:block;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:zoom-in}
+.dsh-imaging-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px}
 .dsh-imaging-media img{display:block;width:100%;height:100%;object-fit:cover}
 .dsh-imaging-count{position:absolute;right:8px;bottom:8px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 85%,transparent);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:2px 8px;font-size:11px}
+.dsh-imaging-thumbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;padding:8px 10px 0;background:var(--dsw-alias-bg-layer-1)}
+.dsh-imaging-thumb{appearance:none;display:block;min-width:0;padding:0;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);cursor:zoom-in;aspect-ratio:1/1}
+.dsh-imaging-thumb:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l1))}
+.dsh-imaging-thumb:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-thumb img{display:block;width:100%;height:100%;object-fit:cover}
 .dsh-imaging-card-body{padding:12px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
 .dsh-imaging-card-top{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .dsh-imaging-kind{border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:2px 8px;color:var(--dsw-alias-label-primary);font-size:11px}
@@ -239,6 +259,19 @@ window.__ModuleLoader__.load({
 .dsh-imaging-dot{width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-success-primary);display:inline-block;flex:0 0 auto}
 .dsh-imaging-dot.is-missing{background:var(--dsw-alias-state-error-primary)}
 .dsh-imaging-inset{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:12px;display:flex;flex-direction:column;gap:8px}
+.dsh-imaging-viewer-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(0,0,0,.72)}
+.dsh-imaging-viewer{display:flex;flex-direction:column;gap:10px;width:min(94vw,1100px);max-height:92vh;padding:12px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.dsh-imaging-viewer-top{display:flex;align-items:center;gap:12px}
+.dsh-imaging-viewer-count{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.dsh-imaging-viewer-close{appearance:none;margin-left:auto;width:30px;height:30px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:20px;line-height:1;cursor:pointer}
+.dsh-imaging-viewer-close:hover,.dsh-imaging-viewer-nav:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l2))}
+.dsh-imaging-viewer-close:focus-visible,.dsh-imaging-viewer-nav:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-viewer-stage{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:hidden;border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
+.dsh-imaging-viewer-img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(92vh - 150px);object-fit:contain}
+.dsh-imaging-viewer-nav{position:absolute;top:50%;transform:translateY(-50%);appearance:none;width:36px;height:52px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:26px;line-height:1;cursor:pointer}
+.dsh-imaging-viewer-nav.is-prev{left:10px}
+.dsh-imaging-viewer-nav.is-next{right:10px}
+.dsh-imaging-viewer-prompt{margin:0;max-height:4.5em;overflow:auto;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 `
 
     function sleep(ms) {
@@ -277,10 +310,15 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit, currentProvider }) {
+    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit, currentProvider, onView }) {
       const images = Array.isArray(entry.images) ? entry.images : []
-      const first = images[0]
-      const hasPreview = Boolean(first && first.exists && first.path)
+      const availableImages = images
+        .map((image, index) => ({ image, index }))
+        .filter(item => item.image && item.image.exists && typeof item.image.path === 'string')
+      const firstImage = availableImages[0]?.image
+      const firstIndex = availableImages[0]?.index ?? 0
+      const hasPreview = Boolean(firstImage)
+      const allMissing = images.length > 0 && images.every(image => image && image.exists === false)
       const editing = editingId === entry.id
       const rerunBusy = busy === `rerun:${entry.id}`
       const editBusy = busy === `edit:${entry.id}`
@@ -296,18 +334,41 @@ window.__ModuleLoader__.load({
       const metaParts = [providerName, entry.model, entry.size].filter(Boolean)
       const referenceCount = Array.isArray(entry.sourceImages) ? entry.sourceImages.length : 0
       return h('article', { className: 'dsh-imaging-card' },
-        h('div', { className: 'dsh-imaging-media' },
+          h('div', { className: 'dsh-imaging-media' },
           hasPreview
-            ? h('a', { href: imageUrl(entry.id, 0), target: '_blank', rel: 'noopener noreferrer', title: t('Open full image') },
+            ? h('button', {
+              type: 'button',
+              className: 'dsh-imaging-open',
+              title: t('Open full image'),
+              'aria-label': t('Open full image'),
+              onClick: () => onView(entry, firstIndex),
+            },
               h('img', {
-                src: imageUrl(entry.id, 0, true),
+                src: imageUrl(entry.id, firstIndex, true),
                 alt: t('Preview of {prompt}', { prompt: String(entry.prompt ?? '').slice(0, 120) }),
                 loading: 'lazy',
                 decoding: 'async',
               }))
-            : h('span', null, entry.images && entry.images[0] && entry.images[0].exists === false ? t('Image no longer exists on disk.') : t('No local preview')),
+            : h('span', null, allMissing ? t('Image no longer exists on disk.') : t('No local preview')),
           images.length > 1 ? h('span', { className: 'dsh-imaging-count' }, `${images.length}×`) : null,
         ),
+        availableImages.length > 1
+          ? h('div', { className: 'dsh-imaging-thumbs', role: 'group', 'aria-label': t('Images in this record') },
+            availableImages.map((item, position) => h('button', {
+              key: item.index,
+              type: 'button',
+              className: 'dsh-imaging-thumb',
+              title: t('Open full image'),
+              'aria-label': t('View image {index} of {count}', { index: position + 1, count: availableImages.length }),
+              onClick: () => onView(entry, item.index),
+            },
+              h('img', {
+                src: imageUrl(entry.id, item.index, true),
+                alt: '',
+                loading: 'lazy',
+                decoding: 'async',
+              }))))
+          : null,
         h('div', { className: 'dsh-imaging-card-body' },
           h('div', { className: 'dsh-imaging-card-top' },
             h('span', { className: 'dsh-imaging-kind' }, entry.kind === 'edit' ? t('Edited') : t('Generated')),
@@ -366,6 +427,95 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function ImageViewer({ entry, initialIndex, t, onClose }) {
+      const images = Array.isArray(entry.images) ? entry.images : []
+      const availableImages = images
+        .map((image, index) => ({ image, index }))
+        .filter(item => item.image && item.image.exists && typeof item.image.path === 'string')
+      const [imageIndex, setImageIndex] = useState(initialIndex)
+
+      useEffect(() => {
+        const onKeyDown = event => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose()
+            return
+          }
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+          const position = availableImages.findIndex(item => item.index === imageIndex)
+          if (position < 0 || availableImages.length < 2) return
+          event.preventDefault()
+          event.stopPropagation()
+          const next = (position + (event.key === 'ArrowRight' ? 1 : -1) + availableImages.length) % availableImages.length
+          setImageIndex(availableImages[next].index)
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [availableImages, imageIndex, onClose])
+
+      const position = availableImages.findIndex(item => item.index === imageIndex)
+      const current = position >= 0 ? availableImages[position] : availableImages[0]
+      if (!current) return null
+      const currentPosition = position >= 0 ? position : 0
+      const move = step => {
+        if (availableImages.length < 2) return
+        const next = (currentPosition + step + availableImages.length) % availableImages.length
+        setImageIndex(availableImages[next].index)
+      }
+
+      return h('div', {
+        className: 'dsh-imaging-viewer-backdrop',
+        onClick: event => { if (event.target === event.currentTarget) onClose() },
+      },
+        h('div', {
+          className: 'dsh-imaging-viewer',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('Image viewer'),
+        },
+          h('div', { className: 'dsh-imaging-viewer-top' },
+            h('span', { className: 'dsh-imaging-viewer-count' }, t('Image {current} of {total}', { current: currentPosition + 1, total: availableImages.length })),
+            h('button', {
+              type: 'button',
+              className: 'dsh-imaging-viewer-close',
+              autoFocus: true,
+              title: t('Close image viewer'),
+              'aria-label': t('Close image viewer'),
+              onClick: onClose,
+            }, '×'),
+          ),
+          h('div', { className: 'dsh-imaging-viewer-stage' },
+            availableImages.length > 1
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-imaging-viewer-nav is-prev',
+                title: t('Previous image'),
+                'aria-label': t('Previous image'),
+                onClick: () => move(-1),
+              }, '‹')
+              : null,
+            h('img', {
+              className: 'dsh-imaging-viewer-img',
+              src: imageUrl(entry.id, current.index),
+              alt: t('Preview of {prompt}', { prompt: String(entry.prompt ?? '').slice(0, 120) }),
+              decoding: 'async',
+            }),
+            availableImages.length > 1
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-imaging-viewer-nav is-next',
+                title: t('Next image'),
+                'aria-label': t('Next image'),
+                onClick: () => move(1),
+              }, '›')
+              : null,
+          ),
+          h('p', { className: 'dsh-imaging-viewer-prompt' }, entry.prompt ?? ''),
+        ),
+      )
+    }
+
     function ImagingPanel({ call, t }) {
       const [status, setStatus] = useState(null)
       const [history, setHistory] = useState(null)
@@ -375,6 +525,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState('')
       const [editingId, setEditingId] = useState(null)
       const [editPrompt, setEditPrompt] = useState('')
+      const [viewer, setViewer] = useState(null)
 
       const load = useCallback(async (quiet = false) => {
         if (!quiet) setLoading(true)
@@ -486,6 +637,7 @@ window.__ModuleLoader__.load({
                       onCancelEdit: () => { setEditingId(null); setEditPrompt('') },
                       onEdit: edit,
                       currentProvider: status?.provider,
+                      onView: (entry, imageIndex) => setViewer({ entry, imageIndex }),
                     })),
                   ),
                   h('p', { className: 'dsh-imaging-foot' }, history.returned < history.total
@@ -494,6 +646,15 @@ window.__ModuleLoader__.load({
                 )
                 : null,
         ),
+        viewer
+          ? h(ImageViewer, {
+            key: `${viewer.entry.id}:${viewer.imageIndex}`,
+            entry: viewer.entry,
+            initialIndex: viewer.imageIndex,
+            t,
+            onClose: () => setViewer(null),
+          })
+          : null,
       )
     }
 

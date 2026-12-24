@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-24
+
+### Added
+
+- **Multi-image gallery thumbnails**: a record with several results now shows every available image in a thumbnail strip instead of only the first one.
+- **In-app image viewer**: click a main preview or any thumbnail to open the original image in a dialog with previous/next controls, Left/Right arrow-key navigation, and Escape, close-button, or backdrop dismissal. The viewer uses the authenticated local image route, so no protected URL has to be opened in a separate browser tab.
+
+### Fixed
+
+- Gallery previews no longer use a relative `target="_blank"` link that could not open the protected image; full images open inside the DSH window.
+- Multi-image cards resolve every available image by its original manifest index, so a missing earlier file does not hide the remaining images.
+
 ## [0.4.0] - 2026-12-23
 
 First npm-published release.

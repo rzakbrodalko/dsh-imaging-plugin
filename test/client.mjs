@@ -9,6 +9,11 @@ const manifest = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
 assert.equal(manifest.dsh.client.platform, 'web')
 assert.equal(manifest.dsh.client.immediately, true)
 assert.equal(manifest.exports['./client'], './client.js')
+assert.match(source, /dsh-imaging-open/)
+assert.match(source, /dsh-imaging-thumbs/)
+assert.match(source, /dsh-imaging-viewer-backdrop/)
+assert.doesNotMatch(source, /target: '_blank'/)
+assert.doesNotMatch(source, /h\('a', \{ href: imageUrl/)
 
 let definition
 const sandbox = {
