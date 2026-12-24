@@ -1,6 +1,6 @@
 {
   "name": "dsh-imaging-plugin",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Image generation and editing for DeepSeek Harness with pluggable QwenCloud and OpenAI Images providers, a history manifest, and a sidebar gallery.",
   "license": "MIT",
   "author": "Radosław Żak-Brodalko",

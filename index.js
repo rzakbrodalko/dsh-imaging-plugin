@@ -2,7 +2,7 @@
 
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, realpathSync } from 'node:fs'
-import { appendFile, readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -88,6 +88,7 @@ const MAX_REFERENCE_IMAGES = 3
 const MAX_REFERENCE_IMAGE_BYTES = 10 * 1024 * 1024
 const HISTORY_DEFAULT_LIMIT = 10
 const HISTORY_MAX_LIMIT = 50
+const HISTORY_MAX_OFFSET = 1_000_000
 const MANIFEST_FILE_NAME = 'manifest.jsonl'
 const SIZE_RE = /^(\d{2,5})[x*](\d{2,5})$/
 const MIN_IMAGE_PIXELS = 512 * 512
@@ -922,12 +923,53 @@ function annotateHistoryEntry(entry) {
   return entry
 }
 
-/** Read the local manifest, newest first, without calling QwenCloud. */
-export async function readHistory(limit = HISTORY_DEFAULT_LIMIT) {
+async function historyStorageUsage(entries) {
+  const imagePaths = new Set()
+  for (const entry of entries) {
+    for (const image of Array.isArray(entry.images) ? entry.images : []) {
+      if (typeof image?.path === 'string' && image.path.trim() !== '') imagePaths.add(image.path)
+    }
+  }
+  let imagesBytes = 0
+  let imageCount = 0
+  for (const filePath of imagePaths) {
+    try {
+      const info = await stat(filePath)
+      if (info.isFile()) {
+        imagesBytes += info.size
+        imageCount += 1
+      }
+    } catch {
+      // Missing files do not contribute to the storage counter.
+    }
+  }
+  return { imageCount, imagesBytes }
+}
+
+/** Read a newest-first page of the local manifest, without calling an image provider. */
+export async function readHistory(limit = HISTORY_DEFAULT_LIMIT, offset = 0, options = {}) {
   const data = await loadHistory()
   const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, HISTORY_MAX_LIMIT) : HISTORY_DEFAULT_LIMIT
-  const latest = data.entries.slice(-safeLimit).reverse().map(annotateHistoryEntry)
-  return { file: data.file, total: data.total, returned: latest.length, skippedLines: data.skippedLines, entries: latest }
+  const safeOffset = Number.isInteger(offset) && offset >= 0 ? Math.min(offset, HISTORY_MAX_OFFSET) : 0
+  const includeHidden = options?.includeHidden === true
+  const hiddenCount = data.entries.filter(entry => entry.hidden === true).length
+  const listedEntries = includeHidden ? data.entries : data.entries.filter(entry => entry.hidden !== true)
+  const newestFirst = [...listedEntries].reverse()
+  const entries = newestFirst.slice(safeOffset, safeOffset + safeLimit).map(annotateHistoryEntry)
+  const storage = await historyStorageUsage(data.entries)
+  return {
+    file: data.file,
+    total: listedEntries.length,
+    returned: entries.length,
+    offset: safeOffset,
+    limit: safeLimit,
+    hasMore: safeOffset + entries.length < listedEntries.length,
+    includeHidden,
+    hiddenCount,
+    skippedLines: data.skippedLines,
+    storage,
+    entries,
+  }
 }
 
 async function findHistoryEntry(id) {
@@ -953,6 +995,109 @@ async function appendHistory(record) {
   mkdirSync(dirname(file), { recursive: true })
   await appendFile(file, `${JSON.stringify(record)}\n`, 'utf8')
   return file
+}
+
+async function rewriteHistoryRecord(id, transform) {
+  const file = manifestFile()
+  let text
+  try {
+    text = await readFile(file, 'utf8')
+  } catch (error) {
+    if (error && typeof error === 'object' && error.code === 'ENOENT') return false
+    throw error
+  }
+  const kept = []
+  let found = false
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue
+    let entry
+    try {
+      entry = JSON.parse(line)
+    } catch {
+      kept.push(line)
+      continue
+    }
+    if (entry && typeof entry === 'object' && !Array.isArray(entry) && entry.id === id) {
+      found = true
+      const replacement = transform(entry)
+      if (replacement) kept.push(JSON.stringify(replacement))
+      continue
+    }
+    kept.push(line)
+  }
+  if (!found) return false
+  const temp = `${file}.tmp-${randomUUID()}`
+  try {
+    await writeFile(temp, kept.length > 0 ? `${kept.join('\n')}\n` : '', 'utf8')
+    await rename(temp, file)
+  } catch (error) {
+    await unlink(temp).catch(() => {})
+    throw error
+  }
+  return true
+}
+
+async function removeHistoryRecord(id) {
+  return rewriteHistoryRecord(id, () => null)
+}
+
+async function setHistoryRecordHidden(id, hidden) {
+  return rewriteHistoryRecord(id, entry => {
+    if (hidden) return { ...entry, hidden: true, hiddenAt: new Date().toISOString() }
+    const { hidden: _hidden, hiddenAt: _hiddenAt, ...rest } = entry
+    return rest
+  })
+}
+
+async function removeRecordImageFiles(config, entry) {
+  const paths = [...new Set((Array.isArray(entry.images) ? entry.images : [])
+    .map(image => image?.path)
+    .filter(filePath => typeof filePath === 'string' && filePath.trim() !== ''))]
+  const roots = [resolve(config.outputDir), join(dshHome(), 'imaging')]
+  const canonical = canonicalRoots(roots)
+  const deletedFiles = []
+  const failedFiles = []
+  const skippedFiles = []
+  let freedBytes = 0
+  for (const filePath of paths) {
+    const candidate = resolve(filePath)
+    if (!roots.some(root => isWithinDirectory(root, candidate))) {
+      skippedFiles.push({ path: filePath, reason: 'outside the configured outputDir and $DSH_HOME/imaging' })
+      continue
+    }
+    let resolved
+    try {
+      resolved = await realpath(candidate)
+    } catch (error) {
+      if (error && typeof error === 'object' && error.code === 'ENOENT') continue
+      failedFiles.push({ path: filePath, reason: errorMessage(error) })
+      continue
+    }
+    if (!canonical.some(root => isWithinDirectory(root, resolved))) {
+      skippedFiles.push({ path: filePath, reason: 'resolves outside the configured outputDir and $DSH_HOME/imaging' })
+      continue
+    }
+    let info
+    try {
+      info = await stat(resolved)
+    } catch (error) {
+      if (error && typeof error === 'object' && error.code === 'ENOENT') continue
+      failedFiles.push({ path: filePath, reason: errorMessage(error) })
+      continue
+    }
+    if (!info.isFile()) {
+      skippedFiles.push({ path: filePath, reason: 'not a regular file' })
+      continue
+    }
+    try {
+      await unlink(resolved)
+      deletedFiles.push(filePath)
+      freedBytes += info.size
+    } catch (error) {
+      failedFiles.push({ path: filePath, reason: errorMessage(error) })
+    }
+  }
+  return { deletedFiles, failedFiles, skippedFiles, freedBytes }
 }
 
 async function runImaging(ctx, config, body, exec, options = {}) {
@@ -1335,6 +1480,16 @@ function toolsForService(service) {
             maximum: HISTORY_MAX_LIMIT,
             description: `How many recent records to return; defaults to ${HISTORY_DEFAULT_LIMIT}.`,
           },
+          offset: {
+            type: 'integer',
+            minimum: 0,
+            maximum: HISTORY_MAX_OFFSET,
+            description: 'How many of the newest records to skip before this page; defaults to 0.',
+          },
+          includeHidden: {
+            type: 'boolean',
+            description: 'Whether to include records hidden from the gallery; defaults to false.',
+          },
         },
         additionalProperties: false,
       },
@@ -1346,7 +1501,8 @@ function toolsForService(service) {
       async execute(args) {
         const input = argumentsFrom(args)
         const limit = boundedInteger(input.limit, HISTORY_DEFAULT_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
-        return service.history(limit)
+        const offset = boundedInteger(input.offset, 0, 0, HISTORY_MAX_OFFSET, 'offset')
+        return service.history(limit, offset, { includeHidden: input.includeHidden === true })
       },
     },
     {
@@ -1413,8 +1569,60 @@ export function createImagingService(ctx, rawConfig = {}) {
       return editImage(ctx, config, args, exec)
     },
 
-    async history(limit = HISTORY_DEFAULT_LIMIT) {
-      return readHistory(limit)
+    async history(limit = HISTORY_DEFAULT_LIMIT, offset = 0, options = {}) {
+      return readHistory(limit, offset, options)
+    },
+
+    async deleteHistory(entryId, options = {}) {
+      const entry = await findHistoryEntry(String(entryId ?? ''))
+      if (!entry) {
+        const error = new Error(`History entry not found: ${entryId}`)
+        error.status = 404
+        throw error
+      }
+      const deleteFiles = options.deleteFiles === true
+      const changed = deleteFiles
+        ? await removeHistoryRecord(entry.id)
+        : await setHistoryRecordHidden(entry.id, true)
+      if (!changed) {
+        const error = new Error(`History entry not found: ${entryId}`)
+        error.status = 404
+        throw error
+      }
+      const fileResult = deleteFiles
+        ? await removeRecordImageFiles(config, entry)
+        : { deletedFiles: [], failedFiles: [], skippedFiles: [], freedBytes: 0 }
+      const attachmentPreviews = new Set((Array.isArray(entry.images) ? entry.images : [])
+        .map(image => image?.attachment?.attachmentId)
+        .filter(id => typeof id === 'string'))
+      return {
+        removed: true,
+        hidden: !deleteFiles,
+        entryId: entry.id,
+        deleteFiles,
+        deletedFiles: fileResult.deletedFiles,
+        failedFiles: fileResult.failedFiles,
+        skippedFiles: fileResult.skippedFiles,
+        freedBytes: fileResult.freedBytes,
+        attachmentPreviewsKept: attachmentPreviews.size,
+      }
+    },
+
+    async unhideHistory(entryId) {
+      const entry = await findHistoryEntry(String(entryId ?? ''))
+      if (!entry) {
+        const error = new Error(`History entry not found: ${entryId}`)
+        error.status = 404
+        throw error
+      }
+      if (entry.hidden !== true) return { restored: false, entryId: entry.id, hidden: false }
+      const changed = await setHistoryRecordHidden(entry.id, false)
+      if (!changed) {
+        const error = new Error(`History entry not found: ${entryId}`)
+        error.status = 404
+        throw error
+      }
+      return { restored: true, entryId: entry.id, hidden: false }
     },
 
     async status() {
@@ -1710,7 +1918,8 @@ export async function handleImagingRpc(service, endpoint, payload, exec = {}) {
       return service.status()
     case 'history/list': {
       const limit = boundedInteger(input.limit, HISTORY_MAX_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
-      return service.history(limit)
+      const offset = boundedInteger(input.offset, 0, 0, HISTORY_MAX_OFFSET, 'offset')
+      return service.history(limit, offset, { includeHidden: input.includeHidden === true })
     }
     case 'history/rerun':
       return service.rerunHistory(String(input.entryId ?? ''), exec)
@@ -1721,6 +1930,10 @@ export async function handleImagingRpc(service, endpoint, payload, exec = {}) {
         typeof input.prompt === 'string' ? input.prompt : '',
         exec,
       )
+    case 'history/delete':
+      return service.deleteHistory(String(input.entryId ?? ''), { deleteFiles: input.deleteFiles === true })
+    case 'history/unhide':
+      return service.unhideHistory(String(input.entryId ?? ''))
     case 'config/get':
       return service.settings()
     case 'config/save':

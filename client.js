@@ -9,6 +9,7 @@ window.__ModuleLoader__.load({
     const MODELS = ['qwen-image-3.0', 'qwen-image-3.0-pro']
     const DEFAULT_PROVIDER = 'qwencloud'
     const DEFAULT_KEY_REF = 'QWENCLOUD_IMAGE_API_KEY'
+    const GALLERY_PAGE_SIZE = 20
 
     const EN = {
       'Imaging': 'Imaging',
@@ -79,6 +80,26 @@ window.__ModuleLoader__.load({
       'Images in this record': 'Images in this record',
       'View image {index} of {count}': 'View image {index} of {count}',
       'Image {current} of {total}': 'Image {current} of {total}',
+      'Local image storage: {size} ({count} files)': 'Local image storage: {size} ({count} files)',
+      'Load more': 'Load more',
+      'Loading more…': 'Loading more…',
+      'Could not load more history: {error}': 'Could not load more history: {error}',
+      'Delete': 'Delete',
+      'Hidden': 'Hidden',
+      'Show hidden ({count})': 'Show hidden ({count})',
+      'Show visible only': 'Show visible only',
+      'Restore to gallery': 'Restore to gallery',
+      'Restoring…': 'Restoring…',
+      'Record restored to the gallery.': 'Record restored to the gallery.',
+      'Could not restore record: {error}': 'Could not restore record: {error}',
+      'Hiding a record keeps local image files. Deleting the record and files is permanent. DSH preview copies are managed separately.': 'Hiding a record keeps local image files. Deleting the record and files is permanent. DSH preview copies are managed separately.',
+      'This record is hidden from the gallery. Deleting it and its local files is permanent. DSH preview copies are managed separately.': 'This record is hidden from the gallery. Deleting it and its local files is permanent. DSH preview copies are managed separately.',
+      'Hide record, keep files': 'Hide record, keep files',
+      'Delete record and files': 'Delete record and files',
+      'Could not delete record: {error}': 'Could not delete record: {error}',
+      'Record hidden from the gallery. Local image files were kept.': 'Record hidden from the gallery. Local image files were kept.',
+      'Record and {count} local image file(s) removed, freeing {size}. DSH previews remain.': 'Record and {count} local image file(s) removed, freeing {size}. DSH previews remain.',
+      'Record deleted, but {count} local image file(s) could not be removed. Remove them manually if needed.': 'Record deleted, but {count} local image file(s) could not be removed. Remove them manually if needed.',
       'Preview of {prompt}': 'Preview of {prompt}',
       'Request failed.': 'Request failed.',
       'Request failed ({status}).': 'Request failed ({status}).',
@@ -175,6 +196,26 @@ window.__ModuleLoader__.load({
       'Images in this record': '此记录中的图像',
       'View image {index} of {count}': '查看第 {index} 张图像（共 {count} 张）',
       'Image {current} of {total}': '第 {current} 张，共 {total} 张',
+      'Local image storage: {size} ({count} files)': '本地图像存储：{size}（{count} 个文件）',
+      'Load more': '加载更多',
+      'Loading more…': '正在加载更多…',
+      'Could not load more history: {error}': '无法加载更多历史记录：{error}',
+      'Delete': '删除',
+      'Hidden': '已隐藏',
+      'Show hidden ({count})': '显示已隐藏（{count}）',
+      'Show visible only': '仅显示可见记录',
+      'Restore to gallery': '恢复到画廊',
+      'Restoring…': '正在恢复…',
+      'Record restored to the gallery.': '记录已恢复到画廊。',
+      'Could not restore record: {error}': '无法恢复记录：{error}',
+      'Hiding a record keeps local image files. Deleting the record and files is permanent. DSH preview copies are managed separately.': '隐藏记录会保留本地图像文件。删除记录和文件是永久操作。DSH 预览副本由 DSH 单独管理。',
+      'This record is hidden from the gallery. Deleting it and its local files is permanent. DSH preview copies are managed separately.': '此记录已从画廊隐藏。删除记录及其本地文件是永久操作。DSH 预览副本由 DSH 单独管理。',
+      'Hide record, keep files': '隐藏记录，保留文件',
+      'Delete record and files': '删除记录和文件',
+      'Could not delete record: {error}': '无法删除记录：{error}',
+      'Record hidden from the gallery. Local image files were kept.': '记录已从画廊隐藏，本地图像文件已保留。',
+      'Record and {count} local image file(s) removed, freeing {size}. DSH previews remain.': '已删除记录和 {count} 个本地图像文件，释放 {size}。DSH 预览仍保留。',
+      'Record deleted, but {count} local image file(s) could not be removed. Remove them manually if needed.': '记录已删除，但无法删除 {count} 个本地图像文件。如有需要，请手动删除。',
       'Preview of {prompt}': '{prompt} 的预览',
       'Request failed.': '请求失败。',
       'Request failed ({status}).': '请求失败（{status}）。',
@@ -217,6 +258,8 @@ window.__ModuleLoader__.load({
 .dsh-imaging-btn[aria-disabled="true"]:hover{background:var(--dsw-alias-bg-layer-1);border-color:var(--dsw-alias-border-l2)}
 .dsh-imaging-btn.is-primary{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
 .dsh-imaging-btn.is-primary:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-brand-primary) 78%,#000);border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 78%,#000)}
+.dsh-imaging-btn.is-danger{color:var(--dsw-alias-state-error-primary);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l2))}
+.dsh-imaging-btn.is-danger:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 9%,var(--dsw-alias-bg-layer-1));border-color:var(--dsw-alias-state-error-primary)}
 .dsh-imaging-banner{border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13px;line-height:1.5}
 .dsh-imaging-banner.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,var(--dsw-alias-bg-layer-1))}
 .dsh-imaging-banner.is-success{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-success-primary)}
@@ -240,12 +283,13 @@ window.__ModuleLoader__.load({
 .dsh-imaging-meta{margin:0;font-size:11px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .dsh-imaging-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
 .dsh-imaging-edit-form{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
+.dsh-imaging-delete{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
 .dsh-imaging-textarea{width:100%;min-height:76px;resize:vertical;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.45;padding:8px 10px;box-sizing:border-box}
 .dsh-imaging-textarea:focus,.dsh-imaging-input:focus,.dsh-imaging-select:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .dsh-imaging-empty{border:1px dashed var(--dsw-alias-border-l2);border-radius:14px;padding:28px 22px;background:var(--dsw-alias-bg-layer-1);max-width:620px}
 .dsh-imaging-empty h2{margin:0 0 8px;font-size:16px;font-weight:500}
 .dsh-imaging-empty p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.55}
-.dsh-imaging-foot{margin-top:16px;color:var(--dsw-alias-label-secondary);font-size:12px}
+.dsh-imaging-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;color:var(--dsw-alias-label-secondary);font-size:12px}
 .dsh-imaging-config{display:flex;flex-direction:column;gap:14px;font-size:13px;max-width:900px}
 .dsh-imaging-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 @media (max-width:720px){.dsh-imaging-config-grid{grid-template-columns:1fr}.dsh-imaging-head{flex-wrap:wrap}}
@@ -292,6 +336,18 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function formatBytes(bytes) {
+      let value = Number(bytes)
+      if (!Number.isFinite(value) || value < 0) value = 0
+      const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
+      let unit = 0
+      while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024
+        unit += 1
+      }
+      return unit === 0 ? `${Math.round(value)} B` : `${value.toFixed(1)} ${units[unit]}`
+    }
+
     async function copyText(text) {
       if (!globalThis.navigator || !globalThis.navigator.clipboard || typeof globalThis.navigator.clipboard.writeText !== 'function') {
         throw new Error('Clipboard is unavailable')
@@ -310,7 +366,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit, currentProvider, onView }) {
+    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit, currentProvider, onView, deletingId, onAskDelete, onCancelDelete, onDelete, onRestore }) {
       const images = Array.isArray(entry.images) ? entry.images : []
       const availableImages = images
         .map((image, index) => ({ image, index }))
@@ -320,8 +376,11 @@ window.__ModuleLoader__.load({
       const hasPreview = Boolean(firstImage)
       const allMissing = images.length > 0 && images.every(image => image && image.exists === false)
       const editing = editingId === entry.id
+      const deleting = deletingId === entry.id
+      const isHidden = entry.hidden === true
       const rerunBusy = busy === `rerun:${entry.id}`
       const editBusy = busy === `edit:${entry.id}`
+      const restoreBusy = busy === `restore:${entry.id}`
       const missingSources = entry.kind === 'edit' && entry.sourceImagesExist === false
       const entryProvider = typeof entry.provider === 'string' && entry.provider !== '' ? entry.provider : 'qwencloud'
       const providerMismatch = Boolean(currentProvider && entryProvider !== currentProvider)
@@ -372,6 +431,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsh-imaging-card-body' },
           h('div', { className: 'dsh-imaging-card-top' },
             h('span', { className: 'dsh-imaging-kind' }, entry.kind === 'edit' ? t('Edited') : t('Generated')),
+            isHidden ? h('span', { className: 'dsh-imaging-kind' }, t('Hidden')) : null,
             h('span', { className: 'dsh-imaging-date', title: entry.createdAt ?? '' }, formatDate(entry.createdAt)),
           ),
           h('p', { className: 'dsh-imaging-prompt', title: entry.prompt ?? '' }, entry.prompt ?? ''),
@@ -404,6 +464,21 @@ window.__ModuleLoader__.load({
               'aria-expanded': editing,
               onClick: () => { if (canEdit) { editing ? onCancelEdit() : onStartEdit(entry) } },
             }, t('Edit this image')),
+            isHidden
+              ? h('button', {
+                type: 'button',
+                className: 'dsh-imaging-btn',
+                disabled: Boolean(busy),
+                onClick: () => { if (!busy) onRestore(entry) },
+              }, restoreBusy ? t('Restoring…') : t('Restore to gallery'))
+              : null,
+            h('button', {
+              type: 'button',
+              className: 'dsh-imaging-btn is-danger',
+              disabled: Boolean(busy),
+              'aria-expanded': deleting,
+              onClick: () => { if (!busy) { deleting ? onCancelDelete() : onAskDelete(entry) } },
+            }, t('Delete')),
           ),
           editing ? h('form', { className: 'dsh-imaging-edit-form', onSubmit: event => { event.preventDefault(); onEdit(entry) } },
             h('label', { className: 'dsh-imaging-field' },
@@ -421,6 +496,18 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-imaging-actions' },
               h('button', { type: 'submit', className: 'dsh-imaging-btn is-primary', disabled: Boolean(busy) || editPrompt.trim() === '' }, editBusy ? t('Generating edit…') : t('Generate edit')),
               h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: onCancelEdit }, t('Cancel')),
+            ),
+          ) : null,
+          deleting ? h('div', { className: 'dsh-imaging-delete' },
+            h('p', { className: 'dsh-imaging-meta' }, t(isHidden
+              ? 'This record is hidden from the gallery. Deleting it and its local files is permanent. DSH preview copies are managed separately.'
+              : 'Hiding a record keeps local image files. Deleting the record and files is permanent. DSH preview copies are managed separately.')),
+            h('div', { className: 'dsh-imaging-actions' },
+              !isHidden
+                ? h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: () => onDelete(entry, 'record') }, t('Hide record, keep files'))
+                : null,
+              h('button', { type: 'button', className: 'dsh-imaging-btn is-danger', disabled: Boolean(busy), onClick: () => onDelete(entry, 'files') }, t('Delete record and files')),
+              h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: onCancelDelete }, t('Cancel')),
             ),
           ) : null,
         ),
@@ -520,11 +607,14 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState(null)
       const [history, setHistory] = useState(null)
       const [loading, setLoading] = useState(true)
+      const [loadingMore, setLoadingMore] = useState(false)
       const [error, setError] = useState('')
       const [notice, setNotice] = useState(null)
       const [busy, setBusy] = useState('')
       const [editingId, setEditingId] = useState(null)
       const [editPrompt, setEditPrompt] = useState('')
+      const [deletingId, setDeletingId] = useState(null)
+      const [showHidden, setShowHidden] = useState(false)
       const [viewer, setViewer] = useState(null)
 
       const load = useCallback(async (quiet = false) => {
@@ -532,7 +622,7 @@ window.__ModuleLoader__.load({
         try {
           const [nextStatus, nextHistory] = await Promise.all([
             call('status'),
-            call('history/list', { limit: 20 }),
+            call('history/list', { limit: GALLERY_PAGE_SIZE, offset: 0, includeHidden: showHidden }),
           ])
           setStatus(nextStatus)
           setHistory(nextHistory)
@@ -542,7 +632,7 @@ window.__ModuleLoader__.load({
         } finally {
           if (!quiet) setLoading(false)
         }
-      }, [call])
+      }, [call, showHidden])
 
       useEffect(() => {
         void load()
@@ -550,6 +640,35 @@ window.__ModuleLoader__.load({
         window.addEventListener('focus', onFocus)
         return () => window.removeEventListener('focus', onFocus)
       }, [load])
+
+      const loadMore = async () => {
+        if (!history || loadingMore || history.entries.length >= history.total) return
+        setLoadingMore(true)
+        setNotice(null)
+        try {
+          const next = await call('history/list', {
+            limit: GALLERY_PAGE_SIZE,
+            offset: history.entries.length,
+            includeHidden: showHidden,
+          })
+          setHistory(previous => {
+            if (!previous) return next
+            const seen = new Set(previous.entries.map(entry => entry.id))
+            const entries = [...previous.entries]
+            for (const entry of next.entries) {
+              if (!seen.has(entry.id)) {
+                seen.add(entry.id)
+                entries.push(entry)
+              }
+            }
+            return { ...next, entries, returned: entries.length, hasMore: entries.length < next.total }
+          })
+        } catch (err) {
+          setNotice({ tone: 'error', text: t('Could not load more history: {error}', { error: errorText(err) }) })
+        } finally {
+          setLoadingMore(false)
+        }
+      }
 
       const copyPrompt = async (prompt) => {
         try {
@@ -597,6 +716,66 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const askDelete = (entry) => {
+        setDeletingId(entry.id)
+        setEditingId(null)
+        setEditPrompt('')
+        setNotice(null)
+      }
+
+      const deleteRecord = async (entry, mode) => {
+        setBusy(`delete:${entry.id}`)
+        setNotice(null)
+        try {
+          const result = await call('history/delete', {
+            entryId: entry.id,
+            deleteFiles: mode === 'files',
+          })
+          setDeletingId(null)
+          if (editingId === entry.id) {
+            setEditingId(null)
+            setEditPrompt('')
+          }
+          await load(true)
+          const unremoved = (result.failedFiles?.length ?? 0) + (result.skippedFiles?.length ?? 0)
+          if (mode === 'files' && unremoved > 0) {
+            setNotice({
+              tone: 'error',
+              text: t('Record deleted, but {count} local image file(s) could not be removed. Remove them manually if needed.', { count: unremoved }),
+            })
+          } else if (mode === 'files') {
+            setNotice({
+              tone: 'success',
+              text: t('Record and {count} local image file(s) removed, freeing {size}. DSH previews remain.', {
+                count: result.deletedFiles?.length ?? 0,
+                size: formatBytes(result.freedBytes ?? 0),
+              }),
+            })
+          } else {
+            setNotice({ tone: 'success', text: t('Record hidden from the gallery. Local image files were kept.') })
+          }
+        } catch (err) {
+          setNotice({ tone: 'error', text: t('Could not delete record: {error}', { error: errorText(err) }) })
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const restoreRecord = async (entry) => {
+        setBusy(`restore:${entry.id}`)
+        setNotice(null)
+        try {
+          await call('history/unhide', { entryId: entry.id })
+          setDeletingId(null)
+          await load(true)
+          setNotice({ tone: 'success', text: t('Record restored to the gallery.') })
+        } catch (err) {
+          setNotice({ tone: 'error', text: t('Could not restore record: {error}', { error: errorText(err) }) })
+        } finally {
+          setBusy('')
+        }
+      }
+
       return h('div', { className: 'dsh-imaging-root' },
         h('style', null, CSS),
         h('div', { className: 'dsh-imaging-wrap' },
@@ -604,6 +783,12 @@ window.__ModuleLoader__.load({
             h('div', null,
               h('h1', null, t('Imaging')),
               h('p', { className: 'dsh-imaging-sub' }, status ? t('{provider} · {model}', { provider: status.providerLabel ?? status.provider, model: status.model }) : t('Image studio')),
+              history?.storage
+                ? h('p', { className: 'dsh-imaging-sub' }, t('Local image storage: {size} ({count} files)', {
+                  size: formatBytes(history.storage.imagesBytes),
+                  count: history.storage.imageCount,
+                }))
+                : null,
             ),
             h('div', { className: 'dsh-imaging-spacer' }),
             h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: loading, onClick: () => { void load() } }, t('Refresh')),
@@ -638,11 +823,34 @@ window.__ModuleLoader__.load({
                       onEdit: edit,
                       currentProvider: status?.provider,
                       onView: (entry, imageIndex) => setViewer({ entry, imageIndex }),
+                      deletingId,
+                      onAskDelete: askDelete,
+                      onCancelDelete: () => setDeletingId(null),
+                      onDelete: deleteRecord,
+                      onRestore: restoreRecord,
                     })),
                   ),
-                  h('p', { className: 'dsh-imaging-foot' }, history.returned < history.total
-                    ? t('Showing latest {shown} of {total} records.', { shown: history.returned, total: history.total })
-                    : t('{count} history records', { count: history.total })),
+                  h('div', { className: 'dsh-imaging-foot' },
+                    h('span', null, history.entries.length < history.total
+                      ? t('Showing latest {shown} of {total} records.', { shown: history.entries.length, total: history.total })
+                      : t('{count} history records', { count: history.total })),
+                    history.entries.length < history.total
+                      ? h('button', {
+                        type: 'button',
+                        className: 'dsh-imaging-btn',
+                        disabled: loadingMore || loading,
+                        onClick: () => { void loadMore() },
+                      }, loadingMore ? t('Loading more…') : t('Load more'))
+                      : null,
+                    showHidden || history.hiddenCount > 0
+                      ? h('button', {
+                        type: 'button',
+                        className: 'dsh-imaging-btn',
+                        disabled: loading || loadingMore,
+                        onClick: () => setShowHidden(previous => !previous),
+                      }, showHidden ? t('Show visible only') : t('Show hidden ({count})', { count: history.hiddenCount }))
+                      : null,
+                  ),
                 )
                 : null,
         ),

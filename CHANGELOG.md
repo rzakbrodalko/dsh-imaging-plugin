@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- **Gallery pagination**: the gallery still starts with the latest 20 records, but **Load more** fetches older pages on demand. `history/list` and `imaging_history` accept `offset`; responses include `offset`, `limit`, and `hasMore`.
+- **Local image storage counter**: the gallery header shows total size and file count of local images referenced by the manifest, including hidden records. DSH preview copies are managed separately and are not included.
+- **Explicit per-record deletion**: each card has a **Delete** action with two clear choices:
+  - **Hide record, keep files** removes the record from the gallery and default history view while preserving local files; hidden records can be shown with **Show hidden** and restored to the gallery.
+  - **Delete record and files** permanently removes the manifest record and the local image files owned by it inside the configured `outputDir` or `$DSH_HOME/imaging`. DSH preview copies remain and files outside those directories are skipped and reported.
+- **Hidden-record management**: **Show hidden (N)** toggle, **Restore to gallery** action, and `history/unhide`; `history/list` and `imaging_history` accept `includeHidden`.
+- **Regression coverage** for offset pagination, storage accounting, hide/restore, permanent deletion, and RPC deletion endpoints.
+
+### Changed
+
+- `readHistory` and `imaging_history` now return pagination and storage metadata; hidden records are excluded from the default listing and count.
+- Deleting local files is limited to the configured `outputDir` and `$DSH_HOME/imaging`; failed or out-of-scope deletions are reported instead of being silently ignored.
+- The gallery footer reports visible records and offers loading older pages and a hidden-records toggle.
+
 ## [0.4.1] - 2026-12-24
 
 ### Added
