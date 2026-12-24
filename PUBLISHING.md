@@ -31,6 +31,18 @@ npm whoami
 npm publish
 ```
 
+For a release candidate or other prerelease (a version such as `1.0.0-rc.1`), publish to the `next` dist-tag so `latest` stays on the stable release:
+
+```bash
+npm publish --tag next
+```
+
+Never use plain `npm publish` for a prerelease — its default tag is `latest`. Check the result of either publication using:
+
+```bash
+npm view dsh-imaging-plugin dist-tags --json
+```
+
 `publishConfig.access` is already `public`. If npm asks for two-factor authentication, complete that step in the terminal or the browser opened by npm. Do not use automation that bypasses 2FA.
 
 Verify that npm recorded the release commit:
@@ -105,11 +117,17 @@ dsh-imaging-plugin@X.Y.Z
 
 The first-line comment records the suggested title; it is not part of the visible release body.
 
-With the GitHub CLI authenticated:
+For a stable release, with the GitHub CLI authenticated:
 
 ```bash
 gh release create vX.Y.Z --verify-tag --title "Short release title — X.Y.Z" --notes-file "C:\Users\rzakb\Workspace\dsh\.scratch\release-notes-vX.Y.Z.md"
 gh release view vX.Y.Z --json url,name,isDraft,isPrerelease,body
+```
+
+For a release candidate, mark it as a pre-release and do not mark it as the latest release:
+
+```bash
+gh release create vX.Y.Z --verify-tag --prerelease --latest=false --title "Short release title — X.Y.Z" --notes-file "C:\Users\rzakb\Workspace\dsh\.scratch\release-notes-vX.Y.Z.md"
 ```
 
 Without the GitHub CLI, open:
@@ -118,7 +136,7 @@ Without the GitHub CLI, open:
 https://github.com/rzakbrodalko/dsh-imaging-plugin/releases/new?tag=vX.Y.Z
 ```
 
-Choose the `vX.Y.Z` tag, set the title, paste the notes file, and click **Publish release** — not **Save draft**. If the agent cannot create the release, hand off the title, the scratch-notes path, and this `releases/new` link to the user.
+Choose the `vX.Y.Z` tag, set the title, paste the notes file, and click **Publish release** — not **Save draft**. For a release candidate, also tick **Set as a pre-release** and leave **Set as the latest release** unchecked. If the agent cannot create the release, hand off the title, the scratch-notes path, and this `releases/new` link to the user.
 
 ## 5. Verify the publication
 
@@ -126,6 +144,8 @@ Choose the `vX.Y.Z` tag, set the title, paste the notes file, and click **Publis
 npm view dsh-imaging-plugin@X.Y.Z version dist-tags gitHead
 git rev-parse "vX.Y.Z^{commit}"
 ```
+
+Confirm the npm `dist-tags` map: for a release candidate, `next` points to the new version while `latest` stays on the stable release. Confirm that the GitHub release has `isPrerelease: true` and was not marked as latest.
 
 Then install the published spec in a clean DSH profile or test installation:
 
@@ -153,5 +173,6 @@ https://github.com/rzakbrodalko/dsh-imaging-plugin/releases/tag/vX.Y.Z
 - [ ] `npm view ... gitHead` equals `git rev-parse "vX.Y.Z^{commit}"`
 - [ ] the annotated tag was pushed
 - [ ] the GitHub release is published with the matching notes file (not a draft)
+- [ ] for a release candidate: npm `--tag next` kept `latest` on stable, and the GitHub release is a pre-release that is not marked latest
 - [ ] installation from the npm spec was checked when possible
 - [ ] no credentials, local images, tests, or tarballs were committed or packed

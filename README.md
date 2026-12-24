@@ -8,6 +8,8 @@ Create images from text prompts and edit existing photos or illustrations direct
 
 A community plugin for DSH. It is not an official DeepSeek, QwenCloud, or OpenAI project.
 
+Version 1.0.0-rc.1 is the first release candidate for the stable 1.0 line. The `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that compatibility promise.
+
 ## What it does
 
 - **Pluggable image providers** — `qwencloud` (default) and `openai`. The active provider exposes only its supported parameters.
@@ -18,6 +20,7 @@ A community plugin for DSH. It is not an official DeepSeek, QwenCloud, or OpenAI
 - **History** — successful generations and edits are appended to `$DSH_HOME/imaging/manifest.jsonl`, including the provider that created them. `imaging_history` returns the newest records without calling a provider, supports offset pagination, and can include hidden records on request.
 - **Sidebar gallery** — the **Imaging** entry opens the latest 20 history records with a preview, prompt, and metadata. **Load more** fetches older pages; multi-image records show all thumbnails and an in-app viewer. A card can copy the prompt, run the operation again, or edit the first image of the record.
 - **Storage counter and cleanup** — the gallery header shows local image storage size and file count. Each card has an explicit **Delete** action: hide the record while keeping local files (restorable from **Show hidden**), or permanently delete the record and its local image files. DSH preview copies are managed separately and remain.
+- **Search and filters** — the gallery toolbar searches prompts case- and diacritic-insensitively (all whitespace-separated terms must match), filters by operation type and provider, and paginates the matching results. `imaging_history` accepts `query`, `kind`, and `provider`.
 - **Settings in Plugins** — the `dsh-imaging-plugin` bundle page includes a form for the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, plus a write-only API key field. Saving settings uses the DSH configuration editor and reloads the plugin; saving or clearing the key uses the DSH credential store without a reload.
 - **DSH credentials** — each provider has its own default credential reference. Keys are never returned in tool output or stored in history or configuration.
 - **Failure resilience** — HTTP 429 is retried a limited number of times. HTTP 5xx errors and timeouts are not retried automatically, avoiding the risk of double billing. A failed local file or attachment write does not remove access to the other copy of the result.
@@ -55,7 +58,7 @@ For QwenCloud, the default Frankfurt endpoint is `https://eu-central-1.maas.qwen
 Install the package through **Plugins → Add plugin** and use the package spec:
 
 ```text
-dsh-imaging-plugin@0.5.0
+dsh-imaging-plugin@1.0.0-rc.1
 ```
 
 The equivalent agent operation is `plugin_manager` with `action: "install_bundle"` and that spec as `target`. Installation is profile-wide and survives restart.
@@ -65,10 +68,10 @@ The equivalent agent operation is `plugin_manager` with `action: "install_bundle
 Install from npm with one command:
 
 ```bash
-dsh plugin --profile web add dsh-imaging-plugin
+dsh plugin --profile web add dsh-imaging-plugin@1.0.0-rc.1
 ```
 
-The package is also available as `dsh-imaging-plugin@0.5.0` when an exact version is required. In Desktop, use **Plugins → Add plugin**; the same package is published to npm.
+This is a release candidate: use the exact version spec because the npm `latest` tag remains on the stable 0.5.0 release. In Desktop, use **Plugins → Add plugin** with `dsh-imaging-plugin@1.0.0-rc.1`.
 
 ### From GitHub
 
@@ -121,7 +124,7 @@ The configuration has no field for a literal API key. Use the write-only API key
 
 The default QwenCloud reference is dedicated to this plugin (`QWENCLOUD_IMAGE_API_KEY`) and does not have to match the QwenCloud chat provider. The `openai` adapter defaults to `OPENAI_API_KEY`. Versions before 0.3.2 used `QWENCLOUD_API_KEY` for QwenCloud; that stored credential is left untouched. After upgrading an existing install, either enter the key for the dedicated reference on the settings page or set `apiKeyEnv` to `QWENCLOUD_API_KEY` if you intentionally want to share it.
 
-In version 0.5.0, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
+In version 1.0.0-rc.1, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
 
 You can also change the provider and other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
@@ -241,10 +244,12 @@ Generation sends JSON to `/images/generations`. Editing sends multipart form dat
 ### History, status, and models
 
 ```text
-imaging_history({ limit: 10 })
+imaging_history({ limit: 10, offset: 0, query: "choinka", kind: "generate", provider: "qwencloud" })
 ```
 
-Returns the newest records from `$DSH_HOME/imaging/manifest.jsonl`: operation kind, provider, prompt, model, parameters, image paths, edit sources, and whether the file still exists. `limit` ranges from 1 to 50, default 10; `offset` skips newest records for later pages; `includeHidden: true` includes records hidden from the gallery. The response also contains `offset`, `limit`, `hasMore`, `hiddenCount`, and `storage` (local image file count and bytes). History records contain neither the API key nor base64 image data.
+Returns the newest records from `$DSH_HOME/imaging/manifest.jsonl`: operation kind, provider, prompt, model, parameters, image paths, edit sources, and whether the file still exists. `limit` ranges from 1 to 50, default 10; `offset` skips newest records for later pages; `includeHidden: true` includes records hidden from the gallery. The response also contains `offset`, `limit`, `hasMore`, `hiddenCount`, `manifestTotal`, `storage` (local image file count and bytes), `providers`, and the applied `query`, `kind`, and `provider`.
+
+`query` searches prompt text: matching ignores case and Latin diacritics (so `swieta` matches `święta`), and every whitespace-separated term must occur in the prompt. The query is limited to 200 characters. `kind` accepts `generate`, `edit`, or `all`; `provider` accepts a configured provider id or `all`. History records contain neither the API key nor base64 image data.
 
 The gallery's **Generate again**, **Run edit again**, and editing actions require the record's provider to match the current provider. Legacy records without a provider field are treated as QwenCloud. Switch the provider in settings to rerun an entry created with another provider.
 
@@ -267,6 +272,8 @@ imaging_models
 Select **Imaging** in the left sidebar. The gallery loads the latest 20 visible manifest records and the current backend status. **Load more** fetches the next page of older records; **Refresh** resets to the first page, and returning to the DSH window refreshes the view automatically.
 
 The header shows **Local image storage** — the total size and count of local image files referenced by the manifest, including hidden records. DSH preview copies are managed separately and are not included in that counter.
+
+The toolbar above the gallery has a **Search** field (placeholder `Search prompts…`) with **Clear search**, plus **Type** and conditional **Provider** filters. Search is case- and diacritic-insensitive; whitespace-separated terms must all match, so `swieta choinka` finds “Święta choinka”. Results refresh shortly after typing, support **Load more**, and report the number of matching records. **Type** filters Generated or Edited records; **Provider** appears when the history contains more than one provider. **Clear search** removes only the text query, while the no-match state offers **Clear filters** for the search and both filters. Search and filters apply before the hidden-record rule: with **Show hidden** enabled, matching hidden records are listed and counted as well.
 
 Each card shows a preview of the first available image of the record (with a count when there are more results), the operation kind, date, model, size, and prompt. When a record has multiple images, a thumbnail strip shows every available result. Click the main preview or any thumbnail to open the original image in the in-app viewer; use the previous/next controls or the Left/Right arrow keys to move between images, and close it with Escape, the close button, or a click outside the image. Available actions:
 
@@ -300,7 +307,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 - Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by the active provider according to its pricing. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
 - After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Limitations of version 0.5.0
+## Limitations of version 1.0.0-rc.1
 
 - Synchronous requests only; asynchronous provider modes are not implemented.
 - The OpenAI Images adapter is covered by local mock-server tests, not by a live OpenAI API call in this workspace. Model-specific support for editing and multiple inputs depends on the selected OpenAI model or compatible gateway.
@@ -310,6 +317,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 - Records created before 0.3.0 have no DSH attachment reference, so their preview loads the original file rather than the smaller variant.
 - Deletion is per record; there is no multiselect or bulk cleanup. Files outside the configured `outputDir` and `$DSH_HOME/imaging` are left in place and reported. Deleting local image files does not delete DSH preview copies or break other records that point at the same file as an edit source (those records will report the missing source).
 - Hidden records remain in the manifest and continue to count toward local image storage; use **Show hidden** then **Delete record and files** to reclaim that space. There is no automatic retention policy.
+- Search covers prompt text only — not image contents, filenames, model ids, source paths, or dates. There are no sorting options, date-range filters, or tags yet.
 - The API key field is write-only; the full stored key is never displayed. Saving or clearing it applies to every feature that uses the same DSH credential reference.
 - No automatic retries for HTTP 5xx errors or timeouts; only HTTP 429 is retried.
 - Editing is prompt-based; there are no masks, local inpainting, or a dedicated face-preservation mode.
@@ -340,7 +348,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 | HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
 | HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
 | Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
-| The **Imaging** panel or the settings section is missing | Check that the 0.5.0 package is enabled in the same profile and refresh the DSH page after updating. |
+| The **Imaging** panel or the settings section is missing | Check that the 1.0.0-rc.1 package is enabled in the same profile and refresh the DSH page after updating. |
 | Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
 | API key could not be saved or cleared | Read the form message; credential storage must be available in the current profile and the configured `apiKeyEnv` reference must be valid. |
 | The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |
@@ -355,7 +363,7 @@ npm test
 npm run check
 ```
 
-Tests use local HTTP servers and never call a paid provider API. They cover QwenCloud and OpenAI Images (including JSON generation and multipart edits), provider-specific tool schemas, allowed image sources, history pagination and storage accounting, hide/restore and permanent deletion, provider mismatch handling, HTTP 429 retries, 5xx responses, partial save failures, gallery actions, the RPC route, client bundle loading, and dictionary completeness.
+Tests use local HTTP servers and never call a paid provider API. They cover QwenCloud and OpenAI Images (including JSON generation and multipart edits), provider-specific tool schemas, allowed image sources, history pagination and storage accounting, prompt search and kind/provider filters, hide/restore and permanent deletion, provider mismatch handling, HTTP 429 retries, 5xx responses, partial save failures, gallery actions, the RPC route, client bundle loading, and dictionary completeness.
 
 Structure:
 

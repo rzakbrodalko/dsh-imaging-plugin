@@ -81,6 +81,21 @@ window.__ModuleLoader__.load({
       'View image {index} of {count}': 'View image {index} of {count}',
       'Image {current} of {total}': 'Image {current} of {total}',
       'Local image storage: {size} ({count} files)': 'Local image storage: {size} ({count} files)',
+      'Search': 'Search',
+      'Search prompts…': 'Search prompts…',
+      'Clear search': 'Clear search',
+      'Type': 'Type',
+      'All types': 'All types',
+      'All providers': 'All providers',
+      'No matching images': 'No matching images',
+      'Try a different search or clear the filters.': 'Try a different search or clear the filters.',
+      'Clear filters': 'Clear filters',
+      'No visible images': 'No visible images',
+      'Hidden records are still available. Use Show hidden to see them.': 'Hidden records are still available. Use Show hidden to see them.',
+      'Showing latest {shown} of {total} matching records.': 'Showing latest {shown} of {total} matching records.',
+      '{count} matching records': '{count} matching records',
+      '1 matching record': '1 matching record',
+      '1 history record': '1 history record',
       'Load more': 'Load more',
       'Loading more…': 'Loading more…',
       'Could not load more history: {error}': 'Could not load more history: {error}',
@@ -197,6 +212,21 @@ window.__ModuleLoader__.load({
       'View image {index} of {count}': '查看第 {index} 张图像（共 {count} 张）',
       'Image {current} of {total}': '第 {current} 张，共 {total} 张',
       'Local image storage: {size} ({count} files)': '本地图像存储：{size}（{count} 个文件）',
+      'Search': '搜索',
+      'Search prompts…': '搜索提示词…',
+      'Clear search': '清除搜索',
+      'Type': '类型',
+      'All types': '所有类型',
+      'All providers': '所有提供商',
+      'No matching images': '没有匹配的图像',
+      'Try a different search or clear the filters.': '请尝试其他搜索词或清除筛选条件。',
+      'Clear filters': '清除筛选',
+      'No visible images': '没有可见图像',
+      'Hidden records are still available. Use Show hidden to see them.': '隐藏记录仍然可用。使用“显示已隐藏”查看。',
+      'Showing latest {shown} of {total} matching records.': '显示最新的 {shown} 条，共 {total} 条匹配记录。',
+      '{count} matching records': '{count} 条匹配记录',
+      '1 matching record': '1 条匹配记录',
+      '1 history record': '1 条历史记录',
       'Load more': '加载更多',
       'Loading more…': '正在加载更多…',
       'Could not load more history: {error}': '无法加载更多历史记录：{error}',
@@ -264,6 +294,14 @@ window.__ModuleLoader__.load({
 .dsh-imaging-banner.is-error{border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 45%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,var(--dsw-alias-bg-layer-1))}
 .dsh-imaging-banner.is-success{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,var(--dsw-alias-border-l1));color:var(--dsw-alias-state-success-primary)}
 .dsh-imaging-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.dsh-imaging-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;margin:0 0 14px}
+.dsh-imaging-toolbar-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsh-imaging-toolbar-field.is-search{flex:1 1 260px}
+.dsh-imaging-toolbar-field.is-filter{flex:0 1 170px}
+.dsh-imaging-search-row{display:flex;align-items:center;gap:6px}
+.dsh-imaging-search-row .dsh-imaging-input{flex:1;min-width:0}
+.dsh-imaging-toolbar .dsh-imaging-btn{height:32px}
+.dsh-imaging-empty-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .dsh-imaging-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .dsh-imaging-media{position:relative;aspect-ratio:1/1;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:12px;overflow:hidden;text-align:center;padding:10px;box-sizing:border-box}
 .dsh-imaging-open{appearance:none;display:block;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:zoom-in}
@@ -615,6 +653,10 @@ window.__ModuleLoader__.load({
       const [editPrompt, setEditPrompt] = useState('')
       const [deletingId, setDeletingId] = useState(null)
       const [showHidden, setShowHidden] = useState(false)
+      const [searchInput, setSearchInput] = useState('')
+      const [query, setQuery] = useState('')
+      const [kindFilter, setKindFilter] = useState('')
+      const [providerFilter, setProviderFilter] = useState('')
       const [viewer, setViewer] = useState(null)
 
       const load = useCallback(async (quiet = false) => {
@@ -622,7 +664,14 @@ window.__ModuleLoader__.load({
         try {
           const [nextStatus, nextHistory] = await Promise.all([
             call('status'),
-            call('history/list', { limit: GALLERY_PAGE_SIZE, offset: 0, includeHidden: showHidden }),
+            call('history/list', {
+              limit: GALLERY_PAGE_SIZE,
+              offset: 0,
+              includeHidden: showHidden,
+              query,
+              kind: kindFilter,
+              provider: providerFilter,
+            }),
           ])
           setStatus(nextStatus)
           setHistory(nextHistory)
@@ -632,7 +681,12 @@ window.__ModuleLoader__.load({
         } finally {
           if (!quiet) setLoading(false)
         }
-      }, [call, showHidden])
+      }, [call, showHidden, query, kindFilter, providerFilter])
+
+      useEffect(() => {
+        const timer = setTimeout(() => setQuery(searchInput.trim()), 250)
+        return () => clearTimeout(timer)
+      }, [searchInput])
 
       useEffect(() => {
         void load()
@@ -650,6 +704,9 @@ window.__ModuleLoader__.load({
             limit: GALLERY_PAGE_SIZE,
             offset: history.entries.length,
             includeHidden: showHidden,
+            query,
+            kind: kindFilter,
+            provider: providerFilter,
           })
           setHistory(previous => {
             if (!previous) return next
@@ -776,6 +833,21 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const clearSearch = () => {
+        setSearchInput('')
+        setQuery('')
+      }
+
+      const clearFilters = () => {
+        setSearchInput('')
+        setQuery('')
+        setKindFilter('')
+        setProviderFilter('')
+      }
+
+      const hasActiveFilters = query !== '' || kindFilter !== '' || providerFilter !== ''
+      const providerOptions = Array.isArray(history?.providers) ? history.providers : []
+
       return h('div', { className: 'dsh-imaging-root' },
         h('style', null, CSS),
         h('div', { className: 'dsh-imaging-wrap' },
@@ -800,14 +872,75 @@ window.__ModuleLoader__.load({
           error ? h(ErrorBanner, { text: t('Refresh failed: {error}', { error }), onRetry: () => { void load() }, retryLabel: t('Refresh') }) : null,
           loading && !history
             ? h('p', { className: 'dsh-imaging-help' }, t('Loading…'))
-            : history && history.entries.length === 0
-              ? h('div', { className: 'dsh-imaging-empty' },
-                h('h2', null, t('No images yet')),
-                h('p', null, t('Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.')),
-              )
-              : history
-                ? h(React.Fragment, null,
-                  h('div', { className: 'dsh-imaging-grid' },
+            : history
+              ? h(React.Fragment, null,
+                history.manifestTotal > 0
+                  ? h('div', { className: 'dsh-imaging-toolbar' },
+                    h('div', { className: 'dsh-imaging-toolbar-field is-search' },
+                      h('span', { className: 'dsh-imaging-label' }, t('Search')),
+                      h('div', { className: 'dsh-imaging-search-row' },
+                        h('input', {
+                          className: 'dsh-imaging-input',
+                          type: 'search',
+                          value: searchInput,
+                          maxLength: 200,
+                          placeholder: t('Search prompts…'),
+                          'aria-label': t('Search prompts…'),
+                          onChange: event => setSearchInput(event.target.value),
+                        }),
+                        searchInput !== '' || query !== ''
+                          ? h('button', { type: 'button', className: 'dsh-imaging-btn', onClick: clearSearch }, t('Clear search'))
+                          : null,
+                      ),
+                    ),
+                    h('label', { className: 'dsh-imaging-toolbar-field is-filter' },
+                      h('span', { className: 'dsh-imaging-label' }, t('Type')),
+                      h('select', {
+                        className: 'dsh-imaging-select',
+                        value: kindFilter,
+                        onChange: event => setKindFilter(event.target.value),
+                      },
+                        h('option', { value: '' }, t('All types')),
+                        h('option', { value: 'generate' }, t('Generated')),
+                        h('option', { value: 'edit' }, t('Edited')),
+                      ),
+                    ),
+                    providerOptions.length > 1 || providerFilter !== ''
+                      ? h('label', { className: 'dsh-imaging-toolbar-field is-filter' },
+                        h('span', { className: 'dsh-imaging-label' }, t('Provider')),
+                        h('select', {
+                          className: 'dsh-imaging-select',
+                          value: providerFilter,
+                          onChange: event => setProviderFilter(event.target.value),
+                        },
+                          h('option', { value: '' }, t('All providers')),
+                          providerOptions.map(option => h('option', { key: option.id, value: option.id }, option.label ?? option.id)),
+                        ),
+                      )
+                      : null,
+                  )
+                  : null,
+                history.entries.length === 0
+                  ? h('div', { className: 'dsh-imaging-empty' },
+                    hasActiveFilters
+                      ? h(React.Fragment, null,
+                        h('h2', null, t('No matching images')),
+                        h('p', null, t('Try a different search or clear the filters.')),
+                        h('div', { className: 'dsh-imaging-empty-actions' },
+                          h('button', { type: 'button', className: 'dsh-imaging-btn is-primary', onClick: clearFilters }, t('Clear filters')),
+                        ),
+                      )
+                      : history.manifestTotal === 0
+                        ? h(React.Fragment, null,
+                          h('h2', null, t('No images yet')),
+                          h('p', null, t('Use imaging_generate or imaging_edit in a chat, or run a prompt from this gallery. Generated and edited images will appear here.')),
+                        )
+                        : h(React.Fragment, null,
+                          h('h2', null, t('No visible images')),
+                          h('p', null, t('Hidden records are still available. Use Show hidden to see them.')),
+                        ),
+                  )
+                  : h('div', { className: 'dsh-imaging-grid' },
                     history.entries.map(entry => h(HistoryCard, {
                       key: entry.id,
                       entry,
@@ -830,29 +963,39 @@ window.__ModuleLoader__.load({
                       onRestore: restoreRecord,
                     })),
                   ),
-                  h('div', { className: 'dsh-imaging-foot' },
-                    h('span', null, history.entries.length < history.total
-                      ? t('Showing latest {shown} of {total} records.', { shown: history.entries.length, total: history.total })
-                      : t('{count} history records', { count: history.total })),
-                    history.entries.length < history.total
-                      ? h('button', {
-                        type: 'button',
-                        className: 'dsh-imaging-btn',
-                        disabled: loadingMore || loading,
-                        onClick: () => { void loadMore() },
-                      }, loadingMore ? t('Loading more…') : t('Load more'))
-                      : null,
-                    showHidden || history.hiddenCount > 0
-                      ? h('button', {
-                        type: 'button',
-                        className: 'dsh-imaging-btn',
-                        disabled: loading || loadingMore,
-                        onClick: () => setShowHidden(previous => !previous),
-                      }, showHidden ? t('Show visible only') : t('Show hidden ({count})', { count: history.hiddenCount }))
-                      : null,
-                  ),
-                )
-                : null,
+                h('div', { className: 'dsh-imaging-foot' },
+                  history.total > 0
+                    ? h('span', null, history.entries.length < history.total
+                      ? (hasActiveFilters
+                        ? t('Showing latest {shown} of {total} matching records.', { shown: history.entries.length, total: history.total })
+                        : t('Showing latest {shown} of {total} records.', { shown: history.entries.length, total: history.total }))
+                      : (hasActiveFilters
+                        ? history.total === 1
+                          ? t('1 matching record')
+                          : t('{count} matching records', { count: history.total })
+                        : history.total === 1
+                          ? t('1 history record')
+                          : t('{count} history records', { count: history.total })))
+                    : null,
+                  history.entries.length < history.total
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsh-imaging-btn',
+                      disabled: loadingMore || loading,
+                      onClick: () => { void loadMore() },
+                    }, loadingMore ? t('Loading more…') : t('Load more'))
+                    : null,
+                  showHidden || history.hiddenCount > 0
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsh-imaging-btn',
+                      disabled: loading || loadingMore,
+                      onClick: () => setShowHidden(previous => !previous),
+                    }, showHidden ? t('Show visible only') : t('Show hidden ({count})', { count: history.hiddenCount }))
+                    : null,
+                ),
+              )
+              : null,
         ),
         viewer
           ? h(ImageViewer, {

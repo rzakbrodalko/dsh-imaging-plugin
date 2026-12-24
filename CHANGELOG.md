@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.0-rc.1] - 2026-12-24
+
+First release candidate for the stable 1.0 line. The `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that compatibility promise.
+
+### Added
+
+- **Prompt search in the gallery and `imaging_history`**: the optional `query` matches prompt text while ignoring case and Latin diacritics (so `swieta` matches `święta`). Every whitespace-separated term must occur in the prompt; queries are limited to 200 characters and run locally without calling an image provider.
+- **Type and provider filters**: filter history to `generate` or `edit` records and to a specific provider. The gallery shows a provider filter when the history contains more than one provider; `imaging_history` accepts `kind` and `provider`.
+- **Gallery search toolbar**: a search field with a short debounce, **Clear search**, a **Type** selector, and a conditional **Provider** selector. Matching results keep pagination, hidden-record handling, and explicit cleanup actions; the footer reports matching record counts.
+- **Clear filter state**: distinct empty states for no matching images and for records that are all hidden, with a **Clear filters** action where applicable.
+- **Provider facet**: history responses include the providers present in the manifest so the gallery can offer a provider filter.
+- **Compatibility contract**: the README now states which public surfaces are intended to remain stable for the 1.0 line.
+
+### Changed
+
+- `readHistory`, `history/list`, and `imaging_history` accept `query`, `kind`, and `provider`; responses include the applied filters, `providers`, and `manifestTotal`.
+- `total` now counts records matching the active query and filters (and the hidden-record selection); `hiddenCount` likewise counts only matching hidden records. Storage still reports local images referenced by the whole manifest.
+- Search and filters apply before the hidden-record rule, and **Show hidden** remains available even when the filtered or visible list is empty.
+- The `imaging_history` description and README document prompt-search semantics and filter values.
+
+### Fixed
+
+- **Show hidden** is no longer hidden when filtering leaves no visible records, including the case where every record is hidden. The footer continues to render the hidden-records toggle in those states.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

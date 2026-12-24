@@ -89,6 +89,7 @@ const MAX_REFERENCE_IMAGE_BYTES = 10 * 1024 * 1024
 const HISTORY_DEFAULT_LIMIT = 10
 const HISTORY_MAX_LIMIT = 50
 const HISTORY_MAX_OFFSET = 1_000_000
+const HISTORY_QUERY_MAX_LENGTH = 200
 const MANIFEST_FILE_NAME = 'manifest.jsonl'
 const SIZE_RE = /^(\d{2,5})[x*](\d{2,5})$/
 const MIN_IMAGE_PIXELS = 512 * 512
@@ -946,17 +947,72 @@ async function historyStorageUsage(entries) {
   return { imageCount, imagesBytes }
 }
 
+function historyEntryProvider(entry) {
+  return typeof entry.provider === 'string' && entry.provider.trim() !== ''
+    ? entry.provider
+    : DEFAULT_PROVIDER
+}
+
+/** Fold case and Latin diacritics so "swieta" matches "święta" in prompt search. */
+export function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function normalizeHistoryQuery(query) {
+  if (query === undefined || query === null) return ''
+  if (typeof query !== 'string') throw new Error('query must be a string')
+  const trimmed = query.trim()
+  if (trimmed.length > HISTORY_QUERY_MAX_LENGTH) {
+    throw new Error(`query must be at most ${HISTORY_QUERY_MAX_LENGTH} characters`)
+  }
+  return trimmed
+}
+
 /** Read a newest-first page of the local manifest, without calling an image provider. */
 export async function readHistory(limit = HISTORY_DEFAULT_LIMIT, offset = 0, options = {}) {
   const data = await loadHistory()
   const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, HISTORY_MAX_LIMIT) : HISTORY_DEFAULT_LIMIT
   const safeOffset = Number.isInteger(offset) && offset >= 0 ? Math.min(offset, HISTORY_MAX_OFFSET) : 0
   const includeHidden = options?.includeHidden === true
-  const hiddenCount = data.entries.filter(entry => entry.hidden === true).length
-  const listedEntries = includeHidden ? data.entries : data.entries.filter(entry => entry.hidden !== true)
+  const query = normalizeHistoryQuery(options?.query)
+  const queryTokens = normalizeSearchText(query).split(' ').filter(Boolean)
+  const requestedKind = options?.kind
+  const kind = requestedKind === undefined || requestedKind === null || requestedKind === '' || requestedKind === 'all'
+    ? ''
+    : requestedKind
+  if (kind !== '' && kind !== 'generate' && kind !== 'edit') {
+    throw new Error('kind must be generate, edit, or all')
+  }
+  const requestedProvider = options?.provider
+  const provider = requestedProvider === undefined || requestedProvider === null || requestedProvider === '' || requestedProvider === 'all'
+    ? ''
+    : String(requestedProvider)
+  if (provider !== '' && !Object.hasOwn(PROVIDERS, provider)) {
+    throw new Error(`provider must be one of: ${Object.keys(PROVIDERS).join(', ')} or all`)
+  }
+  const matchedEntries = data.entries.filter(entry => {
+    if (kind !== '' && entry.kind !== kind) return false
+    if (provider !== '' && historyEntryProvider(entry) !== provider) return false
+    if (queryTokens.length > 0) {
+      const prompt = normalizeSearchText(entry.prompt ?? '')
+      if (!queryTokens.every(token => prompt.includes(token))) return false
+    }
+    return true
+  })
+  const hiddenCount = matchedEntries.filter(entry => entry.hidden === true).length
+  const listedEntries = includeHidden ? matchedEntries : matchedEntries.filter(entry => entry.hidden !== true)
   const newestFirst = [...listedEntries].reverse()
   const entries = newestFirst.slice(safeOffset, safeOffset + safeLimit).map(annotateHistoryEntry)
   const storage = await historyStorageUsage(data.entries)
+  const providers = [...new Set(data.entries.map(historyEntryProvider))]
+    .map(id => ({ id, label: PROVIDERS[id]?.label ?? id }))
+    .sort((left, right) => left.id.localeCompare(right.id))
   return {
     file: data.file,
     total: listedEntries.length,
@@ -966,6 +1022,11 @@ export async function readHistory(limit = HISTORY_DEFAULT_LIMIT, offset = 0, opt
     hasMore: safeOffset + entries.length < listedEntries.length,
     includeHidden,
     hiddenCount,
+    manifestTotal: data.entries.length,
+    query,
+    kind,
+    provider,
+    providers,
     skippedLines: data.skippedLines,
     storage,
     entries,
@@ -1468,8 +1529,9 @@ function toolsForService(service) {
     {
       name: 'imaging_history',
       description:
-        'List recent successful image generations and edits from the local history manifest, newest first. '
+        'List or search successful image generations and edits from the local history manifest, newest first. '
         + 'Shows prompts, models, settings, source images for edits, and saved file paths. '
+        + 'Search query terms are matched against prompts, ignoring case and Latin diacritics; all terms must match. '
         + 'Reads only local data and never calls an image provider or returns credentials.',
       parameters: {
         type: 'object',
@@ -1490,6 +1552,21 @@ function toolsForService(service) {
             type: 'boolean',
             description: 'Whether to include records hidden from the gallery; defaults to false.',
           },
+          query: {
+            type: 'string',
+            maxLength: HISTORY_QUERY_MAX_LENGTH,
+            description: 'Optional prompt text to search for; all whitespace-separated terms must match, case- and diacritic-insensitively.',
+          },
+          kind: {
+            type: 'string',
+            enum: ['all', 'generate', 'edit'],
+            description: 'Optional operation kind filter; defaults to all.',
+          },
+          provider: {
+            type: 'string',
+            enum: [...Object.keys(PROVIDERS), 'all'],
+            description: 'Optional provider id filter; omit or use all for every provider.',
+          },
         },
         additionalProperties: false,
       },
@@ -1502,7 +1579,12 @@ function toolsForService(service) {
         const input = argumentsFrom(args)
         const limit = boundedInteger(input.limit, HISTORY_DEFAULT_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
         const offset = boundedInteger(input.offset, 0, 0, HISTORY_MAX_OFFSET, 'offset')
-        return service.history(limit, offset, { includeHidden: input.includeHidden === true })
+        return service.history(limit, offset, {
+          includeHidden: input.includeHidden === true,
+          query: input.query,
+          kind: input.kind,
+          provider: input.provider,
+        })
       },
     },
     {
@@ -1919,7 +2001,12 @@ export async function handleImagingRpc(service, endpoint, payload, exec = {}) {
     case 'history/list': {
       const limit = boundedInteger(input.limit, HISTORY_MAX_LIMIT, 1, HISTORY_MAX_LIMIT, 'limit')
       const offset = boundedInteger(input.offset, 0, 0, HISTORY_MAX_OFFSET, 'offset')
-      return service.history(limit, offset, { includeHidden: input.includeHidden === true })
+      return service.history(limit, offset, {
+        includeHidden: input.includeHidden === true,
+        query: input.query,
+        kind: input.kind,
+        provider: input.provider,
+      })
     }
     case 'history/rerun':
       return service.rerunHistory(String(input.entryId ?? ''), exec)

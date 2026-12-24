@@ -14,6 +14,7 @@ import {
   decodeImages,
   endpointsFor,
   normalizeConfig,
+  normalizeSearchText,
   normalizeSize,
   providerMetadata,
   readHistory,
@@ -39,6 +40,8 @@ assert.equal(apiEndpoint('https://example.test/v1/images/generations'), 'https:/
 assert.equal(normalizeSize('1024*1024'), '1024x1024')
 assert.equal(normalizeSize('auto'), 'auto')
 assert.equal(normalizeSize(undefined), '1024x1024')
+assert.equal(normalizeSearchText('  Święta Łódź  '), 'swieta lodz')
+assert.equal(normalizeSearchText('ŚWIĘTA'), 'swieta')
 assert.equal(normalizeSize('2048x512'), '2048x512')
 assert.throws(() => normalizeSize('huge'), /WIDTHxHEIGHT/)
 assert.throws(() => normalizeSize('256x256'), /262144/)
@@ -461,6 +464,16 @@ try {
   assert.equal(olderPage.returned, 2)
   assert.equal(olderPage.hasMore, true)
   assert.ok(olderPage.entries.every(entry => entry.id !== recent.entries[0].id))
+  const searchedPage = await history.execute(
+    { limit: 10, query: 'SINGLE reference', kind: 'edit', provider: 'qwencloud' },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(searchedPage.total, 1)
+  assert.equal(searchedPage.entries[0].prompt, 'single reference edit')
+  assert.equal(searchedPage.query, 'SINGLE reference')
+  assert.equal(searchedPage.kind, 'edit')
+  assert.equal(searchedPage.provider, 'qwencloud')
+  assert.ok(searchedPage.providers.some(provider => provider.id === 'qwencloud'))
 
   writeFileSync(manifestPath, `${readFileSync(manifestPath, 'utf8')}{broken json}\n`)
   const withBrokenLine = await readHistory(3)
@@ -485,6 +498,29 @@ try {
     new Set([...firstPage.entries, ...secondPage.entries, ...thirdPage.entries].map(entry => entry.id)).size,
     5,
   )
+  const searched = await readHistory(50, 0, { query: 'SINGLE reference' })
+  assert.equal(searched.total, 1)
+  assert.equal(searched.entries[0].prompt, 'single reference edit')
+  assert.equal(searched.query, 'SINGLE reference')
+  const andSearchMiss = await readHistory(50, 0, { query: 'reference blue' })
+  assert.equal(andSearchMiss.total, 0)
+  assert.equal(andSearchMiss.hiddenCount, 0)
+  assert.equal(andSearchMiss.manifestTotal, 5)
+  const generateOnly = await readHistory(50, 0, { kind: 'generate' })
+  const editOnly = await readHistory(50, 0, { kind: 'edit' })
+  assert.equal(generateOnly.total, 3)
+  assert.equal(editOnly.total, 2)
+  assert.ok(generateOnly.entries.every(entry => entry.kind === 'generate'))
+  assert.ok(editOnly.entries.every(entry => entry.kind === 'edit'))
+  const qwenOnly = await readHistory(50, 0, { provider: 'qwencloud' })
+  const openaiOnly = await readHistory(50, 0, { provider: 'openai' })
+  assert.equal(qwenOnly.total, 5)
+  assert.equal(openaiOnly.total, 0)
+  assert.deepEqual(qwenOnly.providers.map(provider => provider.id), ['qwencloud'])
+  await assert.rejects(readHistory(10, 0, { query: 'x'.repeat(201) }), /query must be at most/)
+  await assert.rejects(readHistory(10, 0, { kind: 'unknown' }), /kind must be/)
+  await assert.rejects(readHistory(10, 0, { provider: 'unknown' }), /provider must be/)
+  await assert.rejects(readHistory(10, 0, { query: 42 }), /query must be a string/)
 
   const service = createImagingService(ctx, {
     baseURL,
@@ -602,6 +638,12 @@ try {
     assert.equal(rpcOlderPage.value.returned, 2)
     assert.equal(rpcOlderPage.value.hasMore, true)
     assert.ok(rpcOlderPage.value.storage.imagesBytes >= PNG.length)
+    const rpcSearch = await rpcPost('history/list', { limit: 50, query: 'SINGLE reference', kind: 'edit', provider: 'qwencloud' })
+    assert.equal(rpcSearch.ok, true)
+    assert.equal(rpcSearch.value.total, 1)
+    assert.equal(rpcSearch.value.entries[0].prompt, 'single reference edit')
+    assert.equal(rpcSearch.value.kind, 'edit')
+    assert.equal(rpcSearch.value.provider, 'qwencloud')
     const rpcImage = await fetch(`${rpcBase}/image?id=${encodeURIComponent(singleEdit.historyId)}&index=0`)
     assert.equal(rpcImage.status, 200)
     assert.equal(rpcImage.headers.get('content-type'), 'image/png')
@@ -642,6 +684,10 @@ try {
     assert.equal(afterHide.total, beforeHide.total - 1)
     assert.equal(afterHide.hiddenCount, 1)
     assert.ok(afterHide.entries.every(entry => entry.id !== singleEdit.historyId))
+    const hiddenSearch = await service.history(50, 0, { query: 'single reference' })
+    assert.equal(hiddenSearch.total, 0)
+    assert.equal(hiddenSearch.hiddenCount, 1)
+    assert.equal(hiddenSearch.manifestTotal, beforeHide.manifestTotal)
     assert.equal(afterHide.storage.imageCount, beforeHide.storage.imageCount)
     assert.equal(afterHide.storage.imagesBytes, beforeHide.storage.imagesBytes)
     const hiddenRecord = readFileSync(manifestPath, 'utf8')
@@ -953,6 +999,13 @@ try {
   assert.equal(listed.total, 2)
   assert.equal(listed.entries[0].provider, 'openai')
   assert.equal(listed.entries[0].providerLabel, 'OpenAI Images')
+  const openaiSearch = await historyTool.execute(
+    { limit: 10, query: 'MAKE it blue', kind: 'edit', provider: 'openai' },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(openaiSearch.total, 1)
+  assert.equal(openaiSearch.entries[0].prompt, 'make it blue')
+  assert.deepEqual(openaiSearch.providers.map(provider => provider.id), ['openai'])
 
   const qwenService = createImagingService(ctx, {
     baseURL: 'http://127.0.0.1:9/compatible-mode',
