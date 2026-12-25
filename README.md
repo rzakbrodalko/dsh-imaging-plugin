@@ -279,6 +279,8 @@ Each card shows a preview of the first available image of the record (with a cou
 
 The viewer toolbar offers **Copy image**, **Show in folder**, and **Download original**. **Copy image** puts the original image on the system clipboard so it can be pasted into WhatsApp, Messenger, Teams, or another app; non-PNG images are converted to PNG first. **Show in folder** opens the host file manager with the saved file selected (on Linux it opens the containing folder). **Download original** saves the original through the browser download flow. The protected `imaging-rpc/image` address itself is not shareable outside DSH.
 
+Successful copy/download actions briefly replace the pressed button label (`✓ Copied` or `Download started`, about 1.8 seconds) and announce the result to screen readers; they do not add a separate success row. Errors appear as a compact inline alert below the toolbar.
+
 Cards carry a subtle category accent: **Generated** records use a warm amber wash and **Edited** records use a cool teal wash. The tint appears in the card surface, the kind badge, a thin divider above the metadata, and the **Reference images** chip; the image itself is never tinted. The **Type** filter uses matching dots and selected-state washes. Accents are mixed with DSH theme surface tokens so they follow the active theme; the text labels remain the primary signal.
 
 Available actions:

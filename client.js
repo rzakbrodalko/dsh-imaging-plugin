@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
       'Image {current} of {total}': 'Image {current} of {total}',
       'Copy image': 'Copy image',
       'Copying…': 'Copying…',
+      'Copied': 'Copied',
       'Image copied to clipboard.': 'Image copied to clipboard.',
       'Could not copy image: {error}': 'Could not copy image: {error}',
       'Show in folder': 'Show in folder',
@@ -89,6 +90,7 @@ window.__ModuleLoader__.load({
       'Could not show in folder: {error}': 'Could not show in folder: {error}',
       'Download original': 'Download original',
       'Downloading…': 'Downloading…',
+      'Download started': 'Download started',
       'Download started.': 'Download started.',
       'Could not download image: {error}': 'Could not download image: {error}',
       'Local image storage: {size} ({count} files)': 'Local image storage: {size} ({count} files)',
@@ -224,6 +226,7 @@ window.__ModuleLoader__.load({
       'Image {current} of {total}': '第 {current} 张，共 {total} 张',
       'Copy image': '复制图像',
       'Copying…': '正在复制…',
+      'Copied': '已复制',
       'Image copied to clipboard.': '图像已复制到剪贴板。',
       'Could not copy image: {error}': '无法复制图像：{error}',
       'Show in folder': '在文件夹中显示',
@@ -231,6 +234,7 @@ window.__ModuleLoader__.load({
       'Could not show in folder: {error}': '无法在文件夹中显示：{error}',
       'Download original': '下载原始图像',
       'Downloading…': '正在下载…',
+      'Download started': '已开始下载',
       'Download started.': '已开始下载。',
       'Could not download image: {error}': '无法下载图像：{error}',
       'Local image storage: {size} ({count} files)': '本地图像存储：{size}（{count} 个文件）',
@@ -385,9 +389,10 @@ window.__ModuleLoader__.load({
 .dsh-imaging-viewer-close{appearance:none;width:30px;height:30px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:20px;line-height:1;cursor:pointer}
 .dsh-imaging-viewer-close:hover,.dsh-imaging-viewer-nav:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l2))}
 .dsh-imaging-viewer-close:focus-visible,.dsh-imaging-viewer-nav:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.dsh-imaging-viewer-status{margin:0;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
-.dsh-imaging-viewer-status.is-error{color:var(--dsw-alias-state-error-primary)}
-.dsh-imaging-viewer-status.is-success{color:var(--dsw-alias-state-success-primary)}
+.dsh-imaging-viewer-error{margin:0;padding:7px 10px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-error-primary) 28%,var(--dsw-alias-border-l1));border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 6%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.dsh-imaging-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.dsh-imaging-viewer-actions .dsh-imaging-btn{min-width:110px;display:inline-flex;align-items:center;justify-content:center}
+.dsh-imaging-button-check{margin-right:5px}
 .dsh-imaging-viewer-stage{position:relative;display:flex;align-items:center;justify-content:center;flex:1;min-height:0;overflow:hidden;border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
 .dsh-imaging-viewer-img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(92vh - 150px);object-fit:contain}
 .dsh-imaging-viewer-nav{position:absolute;top:50%;transform:translateY(-50%);appearance:none;width:36px;height:52px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:26px;line-height:1;cursor:pointer}
@@ -654,7 +659,9 @@ window.__ModuleLoader__.load({
         .filter(item => item.image && item.image.exists && typeof item.image.path === 'string')
       const [imageIndex, setImageIndex] = useState(initialIndex)
       const [busyAction, setBusyAction] = useState('')
-      const [actionMessage, setActionMessage] = useState(null)
+      const [buttonFeedback, setButtonFeedback] = useState('')
+      const [actionError, setActionError] = useState('')
+      const [liveMessage, setLiveMessage] = useState('')
 
       useEffect(() => {
         const onKeyDown = event => {
@@ -677,8 +684,16 @@ window.__ModuleLoader__.load({
       }, [availableImages, imageIndex, onClose])
 
       useEffect(() => {
-        setActionMessage(null)
+        setButtonFeedback('')
+        setActionError('')
+        setLiveMessage('')
       }, [imageIndex])
+
+      useEffect(() => {
+        if (!buttonFeedback) return undefined
+        const timer = setTimeout(() => setButtonFeedback(''), 1800)
+        return () => clearTimeout(timer)
+      }, [buttonFeedback])
 
       const position = availableImages.findIndex(item => item.index === imageIndex)
       const current = position >= 0 ? availableImages[position] : availableImages[0]
@@ -693,12 +708,15 @@ window.__ModuleLoader__.load({
       const copyImage = async () => {
         if (busyAction) return
         setBusyAction('copy')
-        setActionMessage(null)
+        setActionError('')
+        setButtonFeedback('')
+        setLiveMessage('')
         try {
           await copyImageFromUrl(imageUrl(entry.id, current.index))
-          setActionMessage({ tone: 'success', text: t('Image copied to clipboard.') })
+          setButtonFeedback('copy')
+          setLiveMessage(t('Image copied to clipboard.'))
         } catch (err) {
-          setActionMessage({ tone: 'error', text: t('Could not copy image: {error}', { error: errorText(err) }) })
+          setActionError(t('Could not copy image: {error}', { error: errorText(err) }))
         } finally {
           setBusyAction('')
         }
@@ -707,11 +725,13 @@ window.__ModuleLoader__.load({
       const showInFolder = async () => {
         if (busyAction) return
         setBusyAction('reveal')
-        setActionMessage(null)
+        setActionError('')
+        setButtonFeedback('')
+        setLiveMessage('')
         try {
           await call('history/reveal', { entryId: entry.id, imageIndex: current.index })
         } catch (err) {
-          setActionMessage({ tone: 'error', text: t('Could not show in folder: {error}', { error: errorText(err) }) })
+          setActionError(t('Could not show in folder: {error}', { error: errorText(err) }))
         } finally {
           setBusyAction('')
         }
@@ -720,15 +740,18 @@ window.__ModuleLoader__.load({
       const downloadOriginal = async () => {
         if (busyAction) return
         setBusyAction('download')
-        setActionMessage(null)
+        setActionError('')
+        setButtonFeedback('')
+        setLiveMessage('')
         try {
           await downloadImageFromUrl(
             imageUrl(entry.id, current.index),
             current.image.fileName || `image-${current.index + 1}`,
           )
-          setActionMessage({ tone: 'success', text: t('Download started.') })
+          setButtonFeedback('download')
+          setLiveMessage(t('Download started.'))
         } catch (err) {
-          setActionMessage({ tone: 'error', text: t('Could not download image: {error}', { error: errorText(err) }) })
+          setActionError(t('Could not download image: {error}', { error: errorText(err) }))
         } finally {
           setBusyAction('')
         }
@@ -752,7 +775,14 @@ window.__ModuleLoader__.load({
                 className: 'dsh-imaging-btn',
                 disabled: Boolean(busyAction),
                 onClick: copyImage,
-              }, busyAction === 'copy' ? t('Copying…') : t('Copy image')),
+              },
+                busyAction === 'copy'
+                  ? t('Copying…')
+                  : buttonFeedback === 'copy'
+                    ? h(React.Fragment, null,
+                      h('span', { className: 'dsh-imaging-button-check', 'aria-hidden': true }, '✓'),
+                      t('Copied'))
+                    : t('Copy image')),
               h('button', {
                 type: 'button',
                 className: 'dsh-imaging-btn',
@@ -764,7 +794,11 @@ window.__ModuleLoader__.load({
                 className: 'dsh-imaging-btn',
                 disabled: Boolean(busyAction),
                 onClick: downloadOriginal,
-              }, busyAction === 'download' ? t('Downloading…') : t('Download original')),
+              }, busyAction === 'download'
+                ? t('Downloading…')
+                : buttonFeedback === 'download'
+                  ? t('Download started')
+                  : t('Download original')),
             ),
             h('button', {
               type: 'button',
@@ -775,9 +809,10 @@ window.__ModuleLoader__.load({
               onClick: onClose,
             }, '×'),
           ),
-          actionMessage
-            ? h('p', { className: `dsh-imaging-viewer-status is-${actionMessage.tone}`, role: 'status' }, actionMessage.text)
+          actionError
+            ? h('p', { className: 'dsh-imaging-viewer-error', role: 'alert' }, actionError)
             : null,
+          h('span', { className: 'dsh-imaging-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, liveMessage),
           h('div', { className: 'dsh-imaging-viewer-stage' },
             availableImages.length > 1
               ? h('button', {

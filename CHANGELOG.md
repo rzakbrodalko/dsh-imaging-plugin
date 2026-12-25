@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - Category accents are defined as shared CSS variables and mixed with DSH theme surface tokens so they adapt to light and dark themes; primary text remains the main contrast signal and the text labels remain the primary category indicator.
+- Viewer success feedback is now a transient button label (`✓ Copied` or `Download started`, about 1.8 seconds) with a screen-reader live region, instead of a persistent green status line. Copy, show-in-folder, and download errors appear as a compact inline alert below the toolbar.
 - README and Chinese README document the color system.
 
 ### Fixed
