@@ -10,6 +10,16 @@
 
 1.0.0 是 1.0 版本线的首个稳定版本。五个 `imaging_*` 工具名称和核心参数、配置字段名及默认值、提供商 id 和清单读取格式计划保持向后兼容；破坏性变更需要新的主版本。内部 RPC 端点和 UI 呈现不属于这项兼容性承诺。
 
+## 截图
+
+![带提示词搜索、生成/编辑筛选、类别色卡片和本地存储计数的图像画廊](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/gallery.webp)
+
+*画廊——提示词搜索、类型筛选、类别色和本地存储。*
+
+![显示复制图像、在文件夹中显示和下载原始图像按钮的图像查看器](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/viewer.webp)
+
+*查看器——复制原图、在文件管理器中显示或下载原图。*
+
 ## 功能
 
 - **可插拔图像提供商**：`qwencloud`（默认）和 `openai`。当前提供商只暴露其支持的参数。

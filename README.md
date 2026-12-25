@@ -10,6 +10,16 @@ A community plugin for DSH. It is not an official DeepSeek, QwenCloud, or OpenAI
 
 Version 1.0.0 is the first stable release of the 1.0 line. The `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that compatibility promise.
 
+## Screenshots
+
+![Imaging gallery with prompt search, Generated and Edited filters, color-coded cards, and the local storage counter](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/gallery.webp)
+
+*Gallery — prompt search, type filters, category cues, and local storage.*
+
+![Image viewer showing Copy image, Show in folder, and Download original actions](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/viewer.webp)
+
+*Viewer — copy the original, reveal it in the file manager, or download it.*
+
 ## What it does
 
 - **Pluggable image providers** — `qwencloud` (default) and `openai`. The active provider exposes only its supported parameters.

@@ -14,6 +14,7 @@ First stable release. It includes all functionality from `1.0.0-rc.1` through `1
 ### Changed
 
 - Version promoted from `1.0.0-rc.3` to the stable `1.0.0` release; README installation instructions now use the stable package channel.
+- README and Chinese README now open with optimized gallery and viewer screenshots (stored in `docs/screenshots/`), so the plugin's workflow is visible before installation.
 
 ## [1.0.0-rc.3] - 2026-12-25
 
