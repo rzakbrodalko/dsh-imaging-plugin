@@ -20,6 +20,14 @@
 
 *查看器——复制原图、在文件管理器中显示或下载原图。*
 
+## DSH Plugin 收录声明
+
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库并展示其插件信息。
+
+市场分类：**工具与能力（Tools & Capabilities）** → **网络与 API（Network & API）**。
+
 ## 功能
 
 - **可插拔图像提供商**：`qwencloud`（默认）和 `openai`。当前提供商只暴露其支持的参数。

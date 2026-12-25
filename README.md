@@ -20,6 +20,12 @@ Version 1.0.0 is the first stable release of the 1.0 line. The `imaging_*` tool 
 
 *Viewer — copy the original, reveal it in the file manager, or download it.*
 
+## DSH Plugin listing
+
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
+
+Marketplace category: **Tools & Capabilities** → **Network & API**.
+
 ## What it does
 
 - **Pluggable image providers** — `qwencloud` (default) and `openai`. The active provider exposes only its supported parameters.
