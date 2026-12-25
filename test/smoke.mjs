@@ -684,6 +684,18 @@ try {
     assert.equal(rpcOutOfRange.status, 404)
     await assert.rejects(service.historyImage(multi.historyId, 2), /out of range/)
 
+    const beforeVariantEdit = requests.length
+    const variantEdit = await service.editHistory(
+      multi.historyId,
+      1,
+      'make the second variant warmer',
+      { signal: new AbortController().signal },
+    )
+    assert.equal(variantEdit.kind, 'edit')
+    assert.equal(requests.length, beforeVariantEdit + 1)
+    assert.equal(requests[requests.length - 1].payload.image, `data:image/png;base64,${PNG_SECOND.toString('base64')}`)
+    assert.equal(requests[requests.length - 1].payload.prompt, 'make the second variant warmer')
+
     const singlePath = singleEdit.images[0].path
     const beforeHide = await service.history(50, 0)
     const hideResult = await rpcPost('history/delete', { entryId: singleEdit.historyId })

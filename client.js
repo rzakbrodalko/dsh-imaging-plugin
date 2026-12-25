@@ -80,6 +80,11 @@ window.__ModuleLoader__.load({
       'Images in this record': 'Images in this record',
       'View image {index} of {count}': 'View image {index} of {count}',
       'Image {current} of {total}': 'Image {current} of {total}',
+      '{count} variants': '{count} variants',
+      'Compare variants': 'Compare variants',
+      'Back to single view': 'Back to single view',
+      'Source image': 'Source image',
+      'Use image {index} as edit source': 'Use image {index} as edit source',
       'Copy image': 'Copy image',
       'Copying…': 'Copying…',
       'Copied': 'Copied',
@@ -224,6 +229,11 @@ window.__ModuleLoader__.load({
       'Images in this record': '此记录中的图像',
       'View image {index} of {count}': '查看第 {index} 张图像（共 {count} 张）',
       'Image {current} of {total}': '第 {current} 张，共 {total} 张',
+      '{count} variants': '{count} 个变体',
+      'Compare variants': '比较变体',
+      'Back to single view': '返回单图视图',
+      'Source image': '源图像',
+      'Use image {index} as edit source': '使用第 {index} 张图像作为编辑源',
       'Copy image': '复制图像',
       'Copying…': '正在复制…',
       'Copied': '已复制',
@@ -361,6 +371,15 @@ window.__ModuleLoader__.load({
 .dsh-imaging-reference{display:inline-block;align-self:flex-start;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--dsh-imaging-accent) 9%,transparent)}
 .dsh-imaging-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
 .dsh-imaging-edit-form{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
+.dsh-imaging-edit-source{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dsh-imaging-edit-source-options{display:flex;gap:6px;flex-wrap:wrap}
+.dsh-imaging-edit-source-option{position:relative;appearance:none;width:58px;height:58px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);cursor:pointer;box-sizing:border-box}
+.dsh-imaging-edit-source-option img{display:block;width:100%;height:100%;object-fit:cover}
+.dsh-imaging-edit-source-option:hover:not(:disabled){border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 45%,transparent)}
+.dsh-imaging-edit-source-option.is-selected{border-color:var(--dsw-alias-brand-primary)}
+.dsh-imaging-edit-source-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-edit-source-option:disabled{opacity:.5;cursor:default}
+.dsh-imaging-edit-source-index{position:absolute;right:3px;bottom:3px;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 4px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 86%,transparent);color:var(--dsw-alias-label-primary);font-size:10px;line-height:1;box-sizing:border-box}
 .dsh-imaging-delete{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
 .dsh-imaging-textarea{width:100%;min-height:76px;resize:vertical;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:1.45;padding:8px 10px;box-sizing:border-box}
 .dsh-imaging-textarea:focus,.dsh-imaging-input:focus,.dsh-imaging-select:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
@@ -398,6 +417,15 @@ window.__ModuleLoader__.load({
 .dsh-imaging-viewer-nav{position:absolute;top:50%;transform:translateY(-50%);appearance:none;width:36px;height:52px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 82%,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:26px;line-height:1;cursor:pointer}
 .dsh-imaging-viewer-nav.is-prev{left:10px}
 .dsh-imaging-viewer-nav.is-next{right:10px}
+.dsh-imaging-viewer-stage.is-compare{align-items:flex-start;justify-content:flex-start;overflow:auto;padding:12px;box-sizing:border-box}
+.dsh-imaging-compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;width:100%}
+.dsh-imaging-compare-item{display:flex;flex-direction:column;gap:8px;min-width:0}
+.dsh-imaging-compare-open{appearance:none;display:flex;align-items:center;justify-content:center;min-height:220px;width:100%;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);cursor:zoom-in;box-sizing:border-box}
+.dsh-imaging-compare-open:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l2))}
+.dsh-imaging-compare-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-compare-open img{display:block;width:auto;height:auto;max-width:100%;max-height:min(58vh,620px);object-fit:contain;border-radius:6px}
+.dsh-imaging-compare-meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.dsh-imaging-compare-meta .dsh-imaging-btn{min-width:0}
 .dsh-imaging-viewer-prompt{margin:0;max-height:4.5em;overflow:auto;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 `
 
@@ -504,13 +532,14 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function HistoryCard({ entry, t, busy, editingId, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onEdit, currentProvider, onView, deletingId, onAskDelete, onCancelDelete, onDelete, onRestore }) {
+    function HistoryCard({ entry, t, busy, editingId, editImageIndex, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onSelectEditImage, onEdit, currentProvider, onView, deletingId, onAskDelete, onCancelDelete, onDelete, onRestore }) {
       const images = Array.isArray(entry.images) ? entry.images : []
       const availableImages = images
         .map((image, index) => ({ image, index }))
         .filter(item => item.image && item.image.exists && typeof item.image.path === 'string')
       const firstImage = availableImages[0]?.image
       const firstIndex = availableImages[0]?.index ?? 0
+      const selectedEditIndex = availableImages.some(item => item.index === editImageIndex) ? editImageIndex : firstIndex
       const hasPreview = Boolean(firstImage)
       const allMissing = images.length > 0 && images.every(image => image && image.exists === false)
       const editing = editingId === entry.id
@@ -618,7 +647,32 @@ window.__ModuleLoader__.load({
               onClick: () => { if (!busy) { deleting ? onCancelDelete() : onAskDelete(entry) } },
             }, t('Delete')),
           ),
-          editing ? h('form', { className: 'dsh-imaging-edit-form', onSubmit: event => { event.preventDefault(); onEdit(entry) } },
+          editing ? h('form', { className: 'dsh-imaging-edit-form', onSubmit: event => { event.preventDefault(); onEdit(entry, selectedEditIndex) } },
+            availableImages.length > 1
+              ? h('div', { className: 'dsh-imaging-edit-source' },
+                h('span', { className: 'dsh-imaging-label' }, t('Source image')),
+                h('div', { className: 'dsh-imaging-edit-source-options', role: 'group', 'aria-label': t('Source image') },
+                  availableImages.map((item, position) => h('button', {
+                    key: item.index,
+                    type: 'button',
+                    className: `dsh-imaging-edit-source-option${selectedEditIndex === item.index ? ' is-selected' : ''}`,
+                    title: t('Use image {index} as edit source', { index: position + 1 }),
+                    'aria-label': t('Use image {index} as edit source', { index: position + 1 }),
+                    'aria-pressed': selectedEditIndex === item.index,
+                    disabled: Boolean(busy),
+                    onClick: () => onSelectEditImage(item.index),
+                  },
+                    h('img', {
+                      src: imageUrl(entry.id, item.index, true),
+                      alt: '',
+                      loading: 'lazy',
+                      decoding: 'async',
+                    }),
+                    h('span', { className: 'dsh-imaging-edit-source-index', 'aria-hidden': true }, String(position + 1)),
+                  )),
+                ),
+              )
+              : null,
             h('label', { className: 'dsh-imaging-field' },
               h('span', { className: 'dsh-imaging-label' }, t('Describe how to change this image…')),
               h('textarea', {
@@ -652,25 +706,33 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function ImageViewer({ entry, initialIndex, call, t, onClose }) {
+    function ImageViewer({ entry, initialIndex, call, currentProvider, onEditImage, t, onClose }) {
       const images = Array.isArray(entry.images) ? entry.images : []
       const availableImages = images
         .map((image, index) => ({ image, index }))
         .filter(item => item.image && item.image.exists && typeof item.image.path === 'string')
+      const entryProvider = typeof entry.provider === 'string' && entry.provider !== '' ? entry.provider : 'qwencloud'
+      const canEdit = Boolean(onEditImage) && !(currentProvider && entryProvider !== currentProvider)
       const [imageIndex, setImageIndex] = useState(initialIndex)
       const [busyAction, setBusyAction] = useState('')
       const [buttonFeedback, setButtonFeedback] = useState('')
       const [actionError, setActionError] = useState('')
       const [liveMessage, setLiveMessage] = useState('')
+      const [compare, setCompare] = useState(false)
 
       useEffect(() => {
         const onKeyDown = event => {
           if (event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
+            if (compare) {
+              setCompare(false)
+              return
+            }
             onClose()
             return
           }
+          if (compare) return
           if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
           const position = availableImages.findIndex(item => item.index === imageIndex)
           if (position < 0 || availableImages.length < 2) return
@@ -681,7 +743,7 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', onKeyDown)
         return () => window.removeEventListener('keydown', onKeyDown)
-      }, [availableImages, imageIndex, onClose])
+      }, [availableImages, imageIndex, onClose, compare])
 
       useEffect(() => {
         setButtonFeedback('')
@@ -768,37 +830,60 @@ window.__ModuleLoader__.load({
           'aria-label': t('Image viewer'),
         },
           h('div', { className: 'dsh-imaging-viewer-top' },
-            h('span', { className: 'dsh-imaging-viewer-count' }, t('Image {current} of {total}', { current: currentPosition + 1, total: availableImages.length })),
+            h('span', { className: 'dsh-imaging-viewer-count' },
+              compare
+                ? t('{count} variants', { count: availableImages.length })
+                : t('Image {current} of {total}', { current: currentPosition + 1, total: availableImages.length })),
             h('div', { className: 'dsh-imaging-viewer-actions' },
-              h('button', {
-                type: 'button',
-                className: 'dsh-imaging-btn',
-                disabled: Boolean(busyAction),
-                onClick: copyImage,
-              },
-                busyAction === 'copy'
-                  ? t('Copying…')
-                  : buttonFeedback === 'copy'
-                    ? h(React.Fragment, null,
-                      h('span', { className: 'dsh-imaging-button-check', 'aria-hidden': true }, '✓'),
-                      t('Copied'))
-                    : t('Copy image')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-imaging-btn',
-                disabled: Boolean(busyAction),
-                onClick: showInFolder,
-              }, busyAction === 'reveal' ? t('Opening folder…') : t('Show in folder')),
-              h('button', {
-                type: 'button',
-                className: 'dsh-imaging-btn',
-                disabled: Boolean(busyAction),
-                onClick: downloadOriginal,
-              }, busyAction === 'download'
-                ? t('Downloading…')
-                : buttonFeedback === 'download'
-                  ? t('Download started')
-                  : t('Download original')),
+              !compare
+                ? h(React.Fragment, null,
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-imaging-btn',
+                    disabled: Boolean(busyAction),
+                    onClick: copyImage,
+                  },
+                    busyAction === 'copy'
+                      ? t('Copying…')
+                      : buttonFeedback === 'copy'
+                        ? h(React.Fragment, null,
+                          h('span', { className: 'dsh-imaging-button-check', 'aria-hidden': true }, '✓'),
+                          t('Copied'))
+                        : t('Copy image')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-imaging-btn',
+                    disabled: Boolean(busyAction),
+                    onClick: showInFolder,
+                  }, busyAction === 'reveal' ? t('Opening folder…') : t('Show in folder')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-imaging-btn',
+                    disabled: Boolean(busyAction),
+                    onClick: downloadOriginal,
+                  }, busyAction === 'download'
+                    ? t('Downloading…')
+                    : buttonFeedback === 'download'
+                      ? t('Download started')
+                      : t('Download original')),
+                  canEdit
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsh-imaging-btn',
+                      disabled: Boolean(busyAction),
+                      onClick: () => onEditImage(entry, current.index),
+                    }, t('Edit this image'))
+                    : null,
+                )
+                : null,
+              availableImages.length > 1
+                ? h('button', {
+                  type: 'button',
+                  className: 'dsh-imaging-btn',
+                  'aria-pressed': compare,
+                  onClick: () => setCompare(value => !value),
+                }, compare ? t('Back to single view') : t('Compare variants'))
+                : null,
             ),
             h('button', {
               type: 'button',
@@ -813,31 +898,67 @@ window.__ModuleLoader__.load({
             ? h('p', { className: 'dsh-imaging-viewer-error', role: 'alert' }, actionError)
             : null,
           h('span', { className: 'dsh-imaging-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, liveMessage),
-          h('div', { className: 'dsh-imaging-viewer-stage' },
-            availableImages.length > 1
-              ? h('button', {
-                type: 'button',
-                className: 'dsh-imaging-viewer-nav is-prev',
-                title: t('Previous image'),
-                'aria-label': t('Previous image'),
-                onClick: () => move(-1),
-              }, '‹')
-              : null,
-            h('img', {
-              className: 'dsh-imaging-viewer-img',
-              src: imageUrl(entry.id, current.index),
-              alt: t('Preview of {prompt}', { prompt: String(entry.prompt ?? '').slice(0, 120) }),
-              decoding: 'async',
-            }),
-            availableImages.length > 1
-              ? h('button', {
-                type: 'button',
-                className: 'dsh-imaging-viewer-nav is-next',
-                title: t('Next image'),
-                'aria-label': t('Next image'),
-                onClick: () => move(1),
-              }, '›')
-              : null,
+          h('div', { className: `dsh-imaging-viewer-stage${compare ? ' is-compare' : ''}` },
+            compare
+              ? h('div', { className: 'dsh-imaging-compare-grid' },
+                availableImages.map((item, position) => h('div', {
+                  key: item.index,
+                  className: 'dsh-imaging-compare-item',
+                },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsh-imaging-compare-open',
+                    title: t('Open full image'),
+                    'aria-label': t('View image {index} of {count}', { index: position + 1, count: availableImages.length }),
+                    onClick: () => {
+                      setImageIndex(item.index)
+                      setCompare(false)
+                    },
+                  },
+                    h('img', {
+                      src: imageUrl(entry.id, item.index),
+                      alt: t('Preview of {prompt}', { prompt: String(entry.prompt ?? '').slice(0, 120) }),
+                      decoding: 'async',
+                    }),
+                  ),
+                  h('div', { className: 'dsh-imaging-compare-meta' },
+                    h('span', null, t('Image {current} of {total}', { current: position + 1, total: availableImages.length })),
+                    canEdit
+                      ? h('button', {
+                        type: 'button',
+                        className: 'dsh-imaging-btn',
+                        onClick: () => onEditImage(entry, item.index),
+                      }, t('Edit this image'))
+                      : null,
+                  ),
+                )),
+              )
+              : h(React.Fragment, null,
+                availableImages.length > 1
+                  ? h('button', {
+                    type: 'button',
+                    className: 'dsh-imaging-viewer-nav is-prev',
+                    title: t('Previous image'),
+                    'aria-label': t('Previous image'),
+                    onClick: () => move(-1),
+                  }, '‹')
+                  : null,
+                h('img', {
+                  className: 'dsh-imaging-viewer-img',
+                  src: imageUrl(entry.id, current.index),
+                  alt: t('Preview of {prompt}', { prompt: String(entry.prompt ?? '').slice(0, 120) }),
+                  decoding: 'async',
+                }),
+                availableImages.length > 1
+                  ? h('button', {
+                    type: 'button',
+                    className: 'dsh-imaging-viewer-nav is-next',
+                    title: t('Next image'),
+                    'aria-label': t('Next image'),
+                    onClick: () => move(1),
+                  }, '›')
+                  : null,
+              ),
           ),
           h('p', { className: 'dsh-imaging-viewer-prompt' }, entry.prompt ?? ''),
         ),
@@ -854,6 +975,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState('')
       const [editingId, setEditingId] = useState(null)
       const [editPrompt, setEditPrompt] = useState('')
+      const [editImageIndex, setEditImageIndex] = useState(0)
       const [deletingId, setDeletingId] = useState(null)
       const [showHidden, setShowHidden] = useState(false)
       const [searchInput, setSearchInput] = useState('')
@@ -861,6 +983,12 @@ window.__ModuleLoader__.load({
       const [kindFilter, setKindFilter] = useState('')
       const [providerFilter, setProviderFilter] = useState('')
       const [viewer, setViewer] = useState(null)
+
+      const firstAvailableImageIndex = entry => {
+        const images = Array.isArray(entry?.images) ? entry.images : []
+        const index = images.findIndex(image => image && image.exists && typeof image.path === 'string')
+        return index >= 0 ? index : 0
+      }
 
       const load = useCallback(async (quiet = false) => {
         if (!quiet) setLoading(true)
@@ -960,26 +1088,36 @@ window.__ModuleLoader__.load({
         await runAction(`rerun:${entry.id}`, () => call('history/rerun', { entryId: entry.id }), message)
       }
 
-      const edit = async (entry) => {
+      const edit = async (entry, imageIndex = 0) => {
         if (editPrompt.trim() === '') {
           setNotice({ tone: 'error', text: t('Enter an editing instruction.') })
           return
         }
         const result = await runAction(
           `edit:${entry.id}`,
-          () => call('history/edit', { entryId: entry.id, imageIndex: 0, prompt: editPrompt.trim() }),
+          () => call('history/edit', { entryId: entry.id, imageIndex, prompt: editPrompt.trim() }),
           t('Edit created.'),
         )
         if (result.ok) {
           setEditingId(null)
           setEditPrompt('')
+          setEditImageIndex(0)
         }
+      }
+
+      const editFromViewer = (entry, imageIndex) => {
+        setViewer(null)
+        setEditingId(entry.id)
+        setEditPrompt('')
+        setEditImageIndex(imageIndex)
+        setNotice(null)
       }
 
       const askDelete = (entry) => {
         setDeletingId(entry.id)
         setEditingId(null)
         setEditPrompt('')
+        setEditImageIndex(0)
         setNotice(null)
       }
 
@@ -995,6 +1133,7 @@ window.__ModuleLoader__.load({
           if (editingId === entry.id) {
             setEditingId(null)
             setEditPrompt('')
+            setEditImageIndex(0)
           }
           await load(true)
           const unremoved = (result.failedFiles?.length ?? 0) + (result.skippedFiles?.length ?? 0)
@@ -1158,12 +1297,14 @@ window.__ModuleLoader__.load({
                       t,
                       busy,
                       editingId,
+                      editImageIndex,
                       editPrompt,
                       setEditPrompt,
                       onCopy: copyPrompt,
                       onRerun: rerun,
-                      onStartEdit: item => { setEditingId(item.id); setEditPrompt(''); setNotice(null) },
-                      onCancelEdit: () => { setEditingId(null); setEditPrompt('') },
+                      onStartEdit: item => { setEditingId(item.id); setEditPrompt(''); setEditImageIndex(firstAvailableImageIndex(item)); setNotice(null) },
+                      onCancelEdit: () => { setEditingId(null); setEditPrompt(''); setEditImageIndex(0) },
+                      onSelectEditImage: setEditImageIndex,
                       onEdit: edit,
                       currentProvider: status?.provider,
                       onView: (entry, imageIndex) => setViewer({ entry, imageIndex }),
@@ -1214,6 +1355,8 @@ window.__ModuleLoader__.load({
             entry: viewer.entry,
             initialIndex: viewer.imageIndex,
             call,
+            currentProvider: status?.provider,
+            onEditImage: editFromViewer,
             t,
             onClose: () => setViewer(null),
           })

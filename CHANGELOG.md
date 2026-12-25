@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-26
+
+### Added
+
+- **Compare variants** in the image viewer: a responsive side-by-side grid of every available image in a multi-image record, with numbered labels. Click a tile to open that variant in single-image view; Escape leaves compare mode before closing the viewer.
+- **Edit this image** from the viewer for the displayed image and from each compare tile, opening the record's edit form with that variant preselected.
+- **Source image** selector in the edit form for multi-image records, with thumbnail choices for every available variant.
+
+### Changed
+
+- **Edit this image** no longer always edits the first image of a record. The selected variant's actual image index is sent to `history/edit`; the backend already validated the variant path.
+- README and README.zh document the variant workflow; the corresponding limitation about editing only the first image has been removed.
+- Added regression coverage that edits the second image of a two-image record and verifies the provider request carries that image.
+
 ## [1.0.0] - 2026-12-25
 
 First stable release. It includes all functionality from `1.0.0-rc.1` through `1.0.0-rc.3` with no functional changes from `1.0.0-rc.3`.
