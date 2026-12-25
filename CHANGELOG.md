@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.0-rc.3] - 2026-12-25
+
+### Added
+
+- **Subtle category color cues** in the gallery: Generated records use a warm amber wash and Edited records use a cool teal wash, applied to the card surface, the kind badge, a thin divider above metadata, and the Reference images chip. The artwork itself is never tinted.
+- **Colored type filter**: the Type filter is now a segmented control with generated/edited color dots and selected-state tinted backgrounds, replacing the neutral select while keeping the same filter behavior.
+- **Reference images chip** for edit records, using the edit category tint.
+
+### Changed
+
+- Category accents are defined as shared CSS variables and mixed with DSH theme surface tokens so they adapt to light and dark themes; primary text remains the main contrast signal and the text labels remain the primary category indicator.
+- README and Chinese README document the color system.
+
+### Fixed
+
+- The Type filter no longer uses a plain native select whose options could not carry category color cues.
+
 ## [1.0.0-rc.2] - 2026-12-24
 
 ### Added

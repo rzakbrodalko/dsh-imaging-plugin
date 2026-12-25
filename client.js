@@ -296,7 +296,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
-.dsh-imaging-root{flex:1;min-height:0;overflow:auto;padding:18px clamp(20px,4vw,44px) 40px;color:var(--dsw-alias-label-primary);box-sizing:border-box}
+.dsh-imaging-root{--dsh-imaging-create-accent:#b9783f;--dsh-imaging-edit-accent:#4c8795;flex:1;min-height:0;overflow:auto;padding:18px clamp(20px,4vw,44px) 40px;color:var(--dsw-alias-label-primary);box-sizing:border-box}
 .dsh-imaging-wrap{max-width:1100px;margin:0 auto}
 .dsh-imaging-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:18px}
 .dsh-imaging-head h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
@@ -320,27 +320,41 @@ window.__ModuleLoader__.load({
 .dsh-imaging-toolbar-field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .dsh-imaging-toolbar-field.is-search{flex:1 1 260px}
 .dsh-imaging-toolbar-field.is-filter{flex:0 1 170px}
+.dsh-imaging-toolbar-field.is-type{flex:0 1 auto}
 .dsh-imaging-search-row{display:flex;align-items:center;gap:6px}
 .dsh-imaging-search-row .dsh-imaging-input{flex:1;min-width:0}
 .dsh-imaging-toolbar .dsh-imaging-btn{height:32px}
+.dsh-imaging-type-filter{display:flex;flex-wrap:wrap;gap:4px}
+.dsh-imaging-type-option{appearance:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
+.dsh-imaging-type-option:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 35%,var(--dsw-alias-border-l1))}
+.dsh-imaging-type-option:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dsh-imaging-type-option.is-generate{--dsh-imaging-accent:var(--dsh-imaging-create-accent)}
+.dsh-imaging-type-option.is-edit{--dsh-imaging-accent:var(--dsh-imaging-edit-accent)}
+.dsh-imaging-type-option.is-selected{color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 40%,var(--dsw-alias-border-l1))}
+.dsh-imaging-type-option.is-selected.is-generate,.dsh-imaging-type-option.is-selected.is-edit{background:color-mix(in srgb,var(--dsh-imaging-accent) 14%,var(--dsw-alias-bg-layer-1));border-color:color-mix(in srgb,var(--dsh-imaging-accent) 42%,var(--dsw-alias-border-l1))}
+.dsh-imaging-type-dot{width:7px;height:7px;border-radius:50%;background:var(--dsh-imaging-accent,var(--dsw-alias-label-secondary));flex:0 0 auto}
 .dsh-imaging-empty-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.dsh-imaging-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.dsh-imaging-card{border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsh-imaging-wash,var(--dsw-alias-bg-layer-1));overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.dsh-imaging-card.is-generate{--dsh-imaging-accent:var(--dsh-imaging-create-accent);--dsh-imaging-wash:color-mix(in srgb,var(--dsh-imaging-accent) 5%,var(--dsw-alias-bg-layer-1))}
+.dsh-imaging-card.is-edit{--dsh-imaging-accent:var(--dsh-imaging-edit-accent);--dsh-imaging-wash:color-mix(in srgb,var(--dsh-imaging-accent) 5%,var(--dsw-alias-bg-layer-1))}
 .dsh-imaging-media{position:relative;aspect-ratio:1/1;background:var(--dsw-alias-bg-layer-2);display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary);font-size:12px;overflow:hidden;text-align:center;padding:10px;box-sizing:border-box}
 .dsh-imaging-open{appearance:none;display:block;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:zoom-in}
 .dsh-imaging-open:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px}
 .dsh-imaging-media img{display:block;width:100%;height:100%;object-fit:cover}
 .dsh-imaging-count{position:absolute;right:8px;bottom:8px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 85%,transparent);color:var(--dsw-alias-label-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:2px 8px;font-size:11px}
-.dsh-imaging-thumbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;padding:8px 10px 0;background:var(--dsw-alias-bg-layer-1)}
+.dsh-imaging-thumbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px;padding:8px 10px 0;background:var(--dsh-imaging-wash,var(--dsw-alias-bg-layer-1))}
 .dsh-imaging-thumb{appearance:none;display:block;min-width:0;padding:0;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;overflow:hidden;background:var(--dsw-alias-bg-layer-2);cursor:zoom-in;aspect-ratio:1/1}
 .dsh-imaging-thumb:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-border-l1))}
 .dsh-imaging-thumb:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .dsh-imaging-thumb img{display:block;width:100%;height:100%;object-fit:cover}
-.dsh-imaging-card-body{padding:12px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.dsh-imaging-card-body{border-top:2px solid color-mix(in srgb,var(--dsh-imaging-accent,transparent) 46%,transparent);padding:12px 12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
 .dsh-imaging-card-top{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .dsh-imaging-kind{border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:2px 8px;color:var(--dsw-alias-label-primary);font-size:11px}
+.dsh-imaging-kind-category{border-color:color-mix(in srgb,var(--dsh-imaging-accent) 43%,var(--dsw-alias-border-l1));background:color-mix(in srgb,var(--dsh-imaging-accent) 15%,var(--dsw-alias-bg-layer-1))}
 .dsh-imaging-date{margin-left:auto;white-space:nowrap}
 .dsh-imaging-prompt{margin:0;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .dsh-imaging-meta{margin:0;font-size:11px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dsh-imaging-reference{display:inline-block;align-self:flex-start;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--dsh-imaging-accent) 9%,transparent)}
 .dsh-imaging-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
 .dsh-imaging-edit-form{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
 .dsh-imaging-delete{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
@@ -511,7 +525,7 @@ window.__ModuleLoader__.load({
       const describedBy = [missingSources ? missingSourcesId : null, providerMismatch ? providerMismatchId : null].filter(Boolean).join(' ') || undefined
       const metaParts = [providerName, entry.model, entry.size].filter(Boolean)
       const referenceCount = Array.isArray(entry.sourceImages) ? entry.sourceImages.length : 0
-      return h('article', { className: 'dsh-imaging-card' },
+      return h('article', { className: `dsh-imaging-card is-${entry.kind === 'edit' ? 'edit' : 'generate'}` },
           h('div', { className: 'dsh-imaging-media' },
           hasPreview
             ? h('button', {
@@ -549,14 +563,14 @@ window.__ModuleLoader__.load({
           : null,
         h('div', { className: 'dsh-imaging-card-body' },
           h('div', { className: 'dsh-imaging-card-top' },
-            h('span', { className: 'dsh-imaging-kind' }, entry.kind === 'edit' ? t('Edited') : t('Generated')),
+            h('span', { className: 'dsh-imaging-kind dsh-imaging-kind-category' }, entry.kind === 'edit' ? t('Edited') : t('Generated')),
             isHidden ? h('span', { className: 'dsh-imaging-kind' }, t('Hidden')) : null,
             h('span', { className: 'dsh-imaging-date', title: entry.createdAt ?? '' }, formatDate(entry.createdAt)),
           ),
           h('p', { className: 'dsh-imaging-prompt', title: entry.prompt ?? '' }, entry.prompt ?? ''),
           metaParts.length > 0 ? h('p', { className: 'dsh-imaging-meta' }, metaParts.join(' · ')) : null,
           entry.kind === 'edit' && referenceCount > 0
-            ? h('p', { className: 'dsh-imaging-meta' }, t('Reference images: {count}', { count: referenceCount }))
+            ? h('p', { className: 'dsh-imaging-meta dsh-imaging-reference' }, t('Reference images: {count}', { count: referenceCount }))
             : null,
           missingSources
             ? h('p', { id: missingSourcesId, className: 'dsh-imaging-meta' }, t('Reference image files are missing; this edit cannot be rerun.'))
@@ -1001,6 +1015,11 @@ window.__ModuleLoader__.load({
 
       const hasActiveFilters = query !== '' || kindFilter !== '' || providerFilter !== ''
       const providerOptions = Array.isArray(history?.providers) ? history.providers : []
+      const typeOptions = [
+        { value: '', label: t('All types'), tone: '' },
+        { value: 'generate', label: t('Generated'), tone: 'generate' },
+        { value: 'edit', label: t('Edited'), tone: 'edit' },
+      ]
 
       return h('div', { className: 'dsh-imaging-root' },
         h('style', null, CSS),
@@ -1047,16 +1066,19 @@ window.__ModuleLoader__.load({
                           : null,
                       ),
                     ),
-                    h('label', { className: 'dsh-imaging-toolbar-field is-filter' },
+                    h('div', { className: 'dsh-imaging-toolbar-field is-type' },
                       h('span', { className: 'dsh-imaging-label' }, t('Type')),
-                      h('select', {
-                        className: 'dsh-imaging-select',
-                        value: kindFilter,
-                        onChange: event => setKindFilter(event.target.value),
-                      },
-                        h('option', { value: '' }, t('All types')),
-                        h('option', { value: 'generate' }, t('Generated')),
-                        h('option', { value: 'edit' }, t('Edited')),
+                      h('div', { className: 'dsh-imaging-type-filter', role: 'group', 'aria-label': t('Type') },
+                        typeOptions.map(option => h('button', {
+                          key: option.value || 'all',
+                          type: 'button',
+                          className: `dsh-imaging-type-option${option.tone ? ` is-${option.tone}` : ''}${kindFilter === option.value ? ' is-selected' : ''}`,
+                          'aria-pressed': kindFilter === option.value,
+                          onClick: () => setKindFilter(option.value),
+                        },
+                          option.tone ? h('span', { className: 'dsh-imaging-type-dot', 'aria-hidden': true }) : null,
+                          option.label,
+                        )),
                       ),
                     ),
                     providerOptions.length > 1 || providerFilter !== ''
