@@ -532,7 +532,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function HistoryCard({ entry, t, busy, editingId, editImageIndex, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onSelectEditImage, onEdit, currentProvider, onView, deletingId, onAskDelete, onCancelDelete, onDelete, onRestore }) {
+    function HistoryCard({ entry, t, busy, copiedPromptId, editingId, editImageIndex, editPrompt, setEditPrompt, onCopy, onRerun, onStartEdit, onCancelEdit, onSelectEditImage, onEdit, currentProvider, onView, deletingId, onAskDelete, onCancelDelete, onDelete, onRestore }) {
       const images = Array.isArray(entry.images) ? entry.images : []
       const availableImages = images
         .map((image, index) => ({ image, index }))
@@ -613,7 +613,17 @@ window.__ModuleLoader__.load({
             ? h('p', { id: providerMismatchId, className: 'dsh-imaging-meta' }, t('Created with {provider}. Switch to that provider in settings to rerun or edit this entry.', { provider: providerName }))
             : null,
           h('div', { className: 'dsh-imaging-actions' },
-            h('button', { type: 'button', className: 'dsh-imaging-btn', disabled: Boolean(busy), onClick: () => onCopy(entry.prompt ?? '') }, t('Copy prompt')),
+            h('button', {
+              type: 'button',
+              className: 'dsh-imaging-btn',
+              disabled: Boolean(busy),
+              onClick: () => onCopy(entry),
+            },
+              copiedPromptId === entry.id
+                ? h(React.Fragment, null,
+                  h('span', { className: 'dsh-imaging-button-check', 'aria-hidden': true }, '✓'),
+                  t('Copied'))
+                : t('Copy prompt')),
             h('button', {
               type: 'button',
               className: 'dsh-imaging-btn',
@@ -983,6 +993,8 @@ window.__ModuleLoader__.load({
       const [kindFilter, setKindFilter] = useState('')
       const [providerFilter, setProviderFilter] = useState('')
       const [viewer, setViewer] = useState(null)
+      const [copiedPromptId, setCopiedPromptId] = useState(null)
+      const [promptLiveMessage, setPromptLiveMessage] = useState('')
 
       const firstAvailableImageIndex = entry => {
         const images = Array.isArray(entry?.images) ? entry.images : []
@@ -1018,6 +1030,12 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => setQuery(searchInput.trim()), 250)
         return () => clearTimeout(timer)
       }, [searchInput])
+
+      useEffect(() => {
+        if (!copiedPromptId) return undefined
+        const timer = setTimeout(() => setCopiedPromptId(null), 1800)
+        return () => clearTimeout(timer)
+      }, [copiedPromptId])
 
       useEffect(() => {
         void load()
@@ -1058,10 +1076,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const copyPrompt = async (prompt) => {
+      const copyPrompt = async (entry) => {
+        setCopiedPromptId(null)
+        setPromptLiveMessage('')
+        setNotice(null)
         try {
-          await copyText(prompt)
-          setNotice({ tone: 'success', text: t('Prompt copied.') })
+          await copyText(entry.prompt ?? '')
+          setCopiedPromptId(entry.id)
+          setPromptLiveMessage(t('Prompt copied.'))
         } catch (err) {
           setNotice({ tone: 'error', text: t('Could not copy prompt: {error}', { error: errorText(err) }) })
         }
@@ -1197,6 +1219,7 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'dsh-imaging-root' },
         h('style', null, CSS),
+        h('span', { className: 'dsh-imaging-sr-only', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' }, promptLiveMessage),
         h('div', { className: 'dsh-imaging-wrap' },
           h('div', { className: 'dsh-imaging-head' },
             h('div', null,
@@ -1296,6 +1319,7 @@ window.__ModuleLoader__.load({
                       entry,
                       t,
                       busy,
+                      copiedPromptId,
                       editingId,
                       editImageIndex,
                       editPrompt,

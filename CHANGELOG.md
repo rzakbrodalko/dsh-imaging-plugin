@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - **Edit this image** no longer always edits the first image of a record. The selected variant's actual image index is sent to `history/edit`; the backend already validated the variant path.
+- **Copy prompt** now uses the same transient **✓ Copied** button feedback and screen-reader announcement as **Copy image**, instead of a separate success banner; copy failures remain visible alerts.
 - README and README.zh document the variant workflow; the corresponding limitation about editing only the first image has been removed.
 - Added regression coverage that edits the second image of a two-image record and verifies the provider request carries that image.
 
