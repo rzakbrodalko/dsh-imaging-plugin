@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - The Type filter no longer uses a plain native select whose options could not carry category color cues.
+- Multi-image cards now keep bottom breathing room below the thumbnail strip before the category divider, matching the spacing of single-image cards.
 
 ## [1.0.0-rc.2] - 2026-12-24
 

@@ -30,6 +30,7 @@ assert.match(source, /dsh-imaging-kind-category/)
 assert.match(source, /dsh-imaging-type-option/)
 assert.match(source, /dsh-imaging-create-accent/)
 assert.match(source, /dsh-imaging-edit-accent/)
+assert.match(source, /\.dsh-imaging-thumbs\{[^}]*padding:8px 10px 10px/)
 assert.doesNotMatch(source, /target: '_blank'/)
 assert.doesNotMatch(source, /h\('a', \{ href: imageUrl/)
 
