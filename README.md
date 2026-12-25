@@ -8,7 +8,7 @@ Create images from text prompts and edit existing photos or illustrations direct
 
 A community plugin for DSH. It is not an official DeepSeek, QwenCloud, or OpenAI project.
 
-Version 1.0.0-rc.3 is the first release candidate for the stable 1.0 line. The `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that compatibility promise.
+Version 1.0.0 is the first stable release of the 1.0 line. The `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that compatibility promise.
 
 ## What it does
 
@@ -58,7 +58,7 @@ For QwenCloud, the default Frankfurt endpoint is `https://eu-central-1.maas.qwen
 Install the package through **Plugins → Add plugin** and use the package spec:
 
 ```text
-dsh-imaging-plugin@1.0.0-rc.3
+dsh-imaging-plugin@1.0.0
 ```
 
 The equivalent agent operation is `plugin_manager` with `action: "install_bundle"` and that spec as `target`. Installation is profile-wide and survives restart.
@@ -68,10 +68,10 @@ The equivalent agent operation is `plugin_manager` with `action: "install_bundle
 Install from npm with one command:
 
 ```bash
-dsh plugin --profile web add dsh-imaging-plugin@1.0.0-rc.3
+dsh plugin --profile web add dsh-imaging-plugin
 ```
 
-This is a release candidate: use the exact version spec because the npm `latest` tag remains on the stable 0.5.0 release. In Desktop, use **Plugins → Add plugin** with `dsh-imaging-plugin@1.0.0-rc.3`.
+The package is also available as `dsh-imaging-plugin@1.0.0` when an exact version is required. In Desktop, use **Plugins → Add plugin**; the package is published to npm.
 
 ### From GitHub
 
@@ -124,7 +124,7 @@ The configuration has no field for a literal API key. Use the write-only API key
 
 The default QwenCloud reference is dedicated to this plugin (`QWENCLOUD_IMAGE_API_KEY`) and does not have to match the QwenCloud chat provider. The `openai` adapter defaults to `OPENAI_API_KEY`. Versions before 0.3.2 used `QWENCLOUD_API_KEY` for QwenCloud; that stored credential is left untouched. After upgrading an existing install, either enter the key for the dedicated reference on the settings page or set `apiKeyEnv` to `QWENCLOUD_API_KEY` if you intentionally want to share it.
 
-In version 1.0.0-rc.3, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
+In version 1.0.0, open **Plugins**, select the `dsh-imaging-plugin` package, and use the settings form. It changes the provider, endpoint, default model, credential reference, output directory, timeout, and HTTP 429 retry limit, and includes a write-only API key field. Changing the provider resets the base URL, model, and credential reference to that provider's defaults; review them before saving. Saving settings goes through the DSH configuration editor and reloads the plugin. Saving or clearing the API key goes through the DSH credentials service under the configured reference; it does not reload the plugin, and the full stored key is never returned.
 
 You can also change the provider and other fields manually by adding an entry in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` that overrides `id: dsh-imaging` with a complete configuration — an override replaces the entire configuration of that row. For example:
 
@@ -315,7 +315,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 - Every successful `imaging_generate` or `imaging_edit` request — including one started from the gallery — is billed by the active provider according to its pricing. `imaging_status`, `imaging_models`, `imaging_history`, and merely loading the gallery make no paid requests.
 - After HTTP 429 the plugin may retry up to `rateLimitRetries` times, obeying `Retry-After` and limiting the wait to 30 seconds. HTTP 5xx responses and timeouts are not retried automatically because the request may already have been accepted and billed.
 
-## Limitations of version 1.0.0-rc.3
+## Limitations of version 1.0.0
 
 - Synchronous requests only; asynchronous provider modes are not implemented.
 - The OpenAI Images adapter is covered by local mock-server tests, not by a live OpenAI API call in this workspace. Model-specific support for editing and multiple inputs depends on the selected OpenAI model or compatible gateway.
@@ -359,7 +359,7 @@ The **API key** field is separate and write-only. **Save key** stores the value 
 | HTTP 429 persists after retries | Reduce concurrent calls or raise `rateLimitRetries`; the plugin obeys `Retry-After` for up to 30 seconds. |
 | HTTP 5xx or request timeout | Increase `timeoutMs` or retry manually. The plugin does not retry those requests automatically. |
 | Empty history after an upgrade | `imaging_history` shows only operations stored since 0.2.0; also check access to the history file in `imaging_status`. |
-| The **Imaging** panel or the settings section is missing | Check that the 1.0.0-rc.3 package is enabled in the same profile and refresh the DSH page after updating. |
+| The **Imaging** panel or the settings section is missing | Check that the 1.0.0 package is enabled in the same profile and refresh the DSH page after updating. |
 | Settings could not be saved from the form | Read the form message; `configEditable` in `imaging_status` must be `true`. You can also override the row manually in the profile's `cordis.patch.yml`. |
 | API key could not be saved or cleared | Read the form message; credential storage must be available in the current profile and the configured `apiKeyEnv` reference must be valid. |
 | The gallery has no preview although the file exists | Refresh the gallery and check that the file still exists at the path in the manifest; previews use the protected local DSH route. |

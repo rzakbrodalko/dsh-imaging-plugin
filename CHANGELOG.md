@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] - 2026-12-25
+
+First stable release. It includes all functionality from `1.0.0-rc.1` through `1.0.0-rc.3` with no functional changes from `1.0.0-rc.3`.
+
+### Added
+
+- **Stable 1.0 compatibility contract**: the `imaging_*` tool names and core parameters, configuration field names and defaults, provider ids, and manifest reading are intended to remain backward compatible for the 1.0 line; breaking changes require a new major version. Internal RPC endpoints and UI presentation are not part of that promise.
+- Complete 1.0 feature set: pluggable QwenCloud and OpenAI Images providers, generation and editing, local history, gallery pagination and cleanup, prompt search and filters, multi-image viewer, and copy/reveal/download image actions.
+
+### Changed
+
+- Version promoted from `1.0.0-rc.3` to the stable `1.0.0` release; README installation instructions now use the stable package channel.
+
 ## [1.0.0-rc.3] - 2026-12-25
 
 ### Added

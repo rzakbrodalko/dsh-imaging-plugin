@@ -8,7 +8,7 @@
 
 这是一个社区插件，不是 DeepSeek、QwenCloud 或 OpenAI 官方项目。
 
-1.0.0-rc.3 是稳定 1.0 版本线的首个候选版本。五个 `imaging_*` 工具名称和核心参数、配置字段名及默认值、提供商 id 和清单读取格式计划保持向后兼容；破坏性变更需要新的主版本。内部 RPC 端点和 UI 呈现不属于这项兼容性承诺。
+1.0.0 是 1.0 版本线的首个稳定版本。五个 `imaging_*` 工具名称和核心参数、配置字段名及默认值、提供商 id 和清单读取格式计划保持向后兼容；破坏性变更需要新的主版本。内部 RPC 端点和 UI 呈现不属于这项兼容性承诺。
 
 ## 功能
 
@@ -58,7 +58,7 @@ QwenCloud 的默认法兰克福端点为 `https://eu-central-1.maas.qwencloudapi
 在 DSH 中打开 **插件 → 添加插件**，输入：
 
 ```text
-dsh-imaging-plugin@1.0.0-rc.3
+dsh-imaging-plugin@1.0.0
 ```
 
 也可以让 Agent 使用 `plugin_manager`，`action: "install_bundle"`，`target` 填写上面的包规格。安装对当前 profile 生效，重启后保留。
@@ -68,10 +68,10 @@ dsh-imaging-plugin@1.0.0-rc.3
 使用一条命令从 npm 安装：
 
 ```bash
-dsh plugin --profile web add dsh-imaging-plugin@1.0.0-rc.3
+dsh plugin --profile web add dsh-imaging-plugin
 ```
 
-这是发布候选版本：由于 npm 的 `latest` 标签仍指向稳定的 0.5.0，请使用精确版本规格。在 Desktop 中打开 **插件 → 添加插件**，输入 `dsh-imaging-plugin@1.0.0-rc.3`。
+需要精确版本时也可以使用 `dsh-imaging-plugin@1.0.0`。在 Desktop 中使用 **插件 → 添加插件**；同一个包已发布到 npm。
 
 ### 从 GitHub 安装
 
@@ -124,7 +124,7 @@ plugin_manager(action="install_bundle", target="C:\\Users\\rzakb\\Workspace\\dsh
 
 QwenCloud 的默认引用专用于此插件（`QWENCLOUD_IMAGE_API_KEY`），不必与 QwenCloud 聊天提供商相同。`openai` 适配器默认使用 `OPENAI_API_KEY`。0.3.2 之前的版本对 QwenCloud 使用 `QWENCLOUD_API_KEY`；已保存的该凭据不会被删除或复制。升级现有安装后，请在设置页面为专用引用输入密钥，或者如果你确实希望共享，将 `apiKeyEnv` 设为 `QWENCLOUD_API_KEY`。
 
-在 1.0.0-rc.3 中，打开 **插件** → `dsh-imaging-plugin`，使用设置表单。它可以修改提供商、端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限，并提供仅写入的 API 密钥输入框。更改提供商时，base URL、模型和凭据引用会重置为该提供商的默认值；保存前请检查。保存设置通过 DSH 配置编辑器完成并会重新加载插件。保存或清除 API 密钥通过 DSH 凭据服务在当前引用下完成；不会重新加载插件，也绝不会返回完整密钥。
+在 1.0.0 中，打开 **插件** → `dsh-imaging-plugin`，使用设置表单。它可以修改提供商、端点、默认模型、凭据引用、输出目录、超时和 HTTP 429 重试上限，并提供仅写入的 API 密钥输入框。更改提供商时，base URL、模型和凭据引用会重置为该提供商的默认值；保存前请检查。保存设置通过 DSH 配置编辑器完成并会重新加载插件。保存或清除 API 密钥通过 DSH 凭据服务在当前引用下完成；不会重新加载插件，也绝不会返回完整密钥。
 
 也可以在 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 中手动添加覆盖 `id: dsh-imaging` 的条目并写入完整配置——覆盖会替换该行的整个配置。例如：
 
@@ -315,7 +315,7 @@ imaging_models
 - 每次成功的 `imaging_generate` 或 `imaging_edit` 请求——包括从画廊发起的操作——均由当前提供商按其价格计费。`imaging_status`、`imaging_models`、`imaging_history` 以及仅加载画廊都不会发出付费请求。
 - 遇到 HTTP 429 时，插件最多重试 `rateLimitRetries` 次，遵守 `Retry-After` 响应头，并将等待时间限制为 30 秒。5xx 响应和超时不会自动重试，因为请求可能已经被接受并计费。
 
-## 1.0.0-rc.3 版本的限制
+## 1.0.0 版本的限制
 
 - 仅支持同步请求；未实现各提供商的异步模式。
 - OpenAI Images 适配器由本地模拟服务器测试覆盖，未在当前工作区中使用真实 OpenAI API 调用。编辑和多张输入的支持情况取决于所选 OpenAI 模型或兼容网关。
@@ -359,7 +359,7 @@ imaging_models
 | 重试后仍然 HTTP 429 | 减少并行调用数量或增大 `rateLimitRetries`；插件遵守 `Retry-After`，最多等待 30 秒。 |
 | HTTP 5xx 或请求超时 | 增大 `timeoutMs` 或手动重试。插件不会自动重试这类请求。 |
 | 更新后历史为空 | `imaging_history` 只显示 0.2.0 之后执行的操作；同时在 `imaging_status` 中检查历史文件是否可访问。 |
-| 看不到 **图像** 面板或插件页面的设置区 | 检查同一 profile 中是否已启用 1.0.0-rc.3 包，并在升级后刷新 DSH 页面。 |
+| 看不到 **图像** 面板或插件页面的设置区 | 检查同一 profile 中是否已启用 1.0.0 包，并在升级后刷新 DSH 页面。 |
 | 无法在表单中保存设置 | 查看表单中的错误消息；`imaging_status` 中的 `configEditable` 必须为 `true`。也可以在 profile 的 `cordis.patch.yml` 中手动覆盖该行。 |
 | 无法保存或清除 API 密钥 | 查看表单消息；当前 profile 必须可用凭据存储，且已配置的 `apiKeyEnv` 引用必须有效。 |
 | 文件存在但画廊没有预览 | 刷新画廊，并检查清单中的路径在磁盘上是否仍存在；预览通过受保护的本地 DSH 路由加载。 |
