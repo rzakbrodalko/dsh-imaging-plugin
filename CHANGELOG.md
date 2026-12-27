@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-27
+
+### Fixed
+
+- **DSH 0.4 compatibility**: widened `engines.dsh` from `^0.3.0-rc.5` to `^0.3.0-rc.5 || ^0.4.0-rc.1`, so DSH 0.4.0-rc.1 no longer rejects the bundle as incompatible. The plugin's DSH API usage was checked against the 0.4.0 upgrade guides; no used surface changed.
+
+### Changed
+
+- README and README.zh list the compatible DSH range and identify 0.4.0-rc.1 as the compatibility verification version.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added
