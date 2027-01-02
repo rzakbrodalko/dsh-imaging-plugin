@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2027-01-02
+
+### Fixed
+
+- **Gallery previews no longer crop the image.** Card main previews, multi-image thumbnail strips, and the **Source image** chooser now use full-frame fitting (`object-fit: contain`) inside their square frames. The original aspect ratio and composition stay visible; only neutral letterboxing is added when needed.
+
+### Changed
+
+- README and README.zh describe the full-frame gallery previews and square-tile layout.
+
 ## [1.1.1] - 2026-12-27
 
 ### Fixed
