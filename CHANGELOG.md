@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - README and README.zh describe the full-frame gallery previews and square-tile layout.
+- Refreshed the README gallery screenshot to the current 1.1.2 view with full-frame previews and prompt search; updated its alt text and caption.
 
 ## [1.1.1] - 2026-12-27
 

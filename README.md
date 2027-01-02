@@ -12,9 +12,9 @@ Version 1.1.2 keeps the DSH 0.4.0-rc.1 and 0.3.0-rc.5 compatibility from 1.1.1 a
 
 ## Screenshots
 
-![Imaging gallery with prompt search, Generated and Edited filters, color-coded cards, and the local storage counter](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/gallery.webp)
+![Imaging gallery with full-frame letterboxed previews, prompt search, Generated and Edited filters, color-coded cards, and the local storage counter](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/gallery.webp)
 
-*Gallery — prompt search, type filters, category cues, and local storage.*
+*Gallery — full-frame previews, prompt search, type filters, category cues, and local storage.*
 
 ![Image viewer showing Copy image, Show in folder, and Download original actions](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/viewer.webp)
 

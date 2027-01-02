@@ -12,9 +12,9 @@
 
 ## 截图
 
-![带提示词搜索、生成/编辑筛选、类别色卡片和本地存储计数的图像画廊](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/gallery.webp)
+![带完整留边预览、提示词搜索、生成/编辑筛选、类别色卡片和本地存储计数的图像画廊](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/gallery.webp)
 
-*画廊——提示词搜索、类型筛选、类别色和本地存储。*
+*画廊——完整预览、提示词搜索、类型筛选、类别色和本地存储。*
 
 ![显示复制图像、在文件夹中显示和下载原始图像按钮的图像查看器](https://raw.githubusercontent.com/rzakbrodalko/dsh-imaging-plugin/main/docs/screenshots/viewer.webp)
 
